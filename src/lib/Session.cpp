@@ -269,10 +269,15 @@ void Session::run()
      * Dont know about the arguments though.. maybe youll need some more checking im not sure
      * However this works on Arch and FreeBSD now.
      */
+    _shellProcess->setUseUtmp(_addToUtmp);
     int result = _shellProcess->start(exec, _arguments, _environment << backgroundColorHint);
 
     if (result < 0) {
-        qDebug() << "CRASHED! result: " << result;
+        qWarning() << "Failed to start shell:" << exec
+                   << "working directory:" << _shellProcess->workingDirectory()
+                   << "error:" << _shellProcess->error()
+                   << _shellProcess->errorString()
+                   << "state:" << _shellProcess->state();
         return;
     }
 
