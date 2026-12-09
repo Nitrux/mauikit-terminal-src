@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: mauikit-terminal\n"
-"Report-Msgid-Bugs-To: https://bugs.kde.org\n"
+"Report-Msgid-Bugs-To: https://github.com/Nitrux/mauikit-terminal-src/issues\n"
 "POT-Creation-Date: 2025-11-17 11:51+0000\n"
 "PO-Revision-Date: 2024-02-09 01:48+0100\n"
 "Last-Translator: Vincenzo Reale <smart2128vr@gmail.com>\n"
@@ -15,50 +15,41 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-"X-Generator: Lokalize 23.08.4\n"
-
-#: src/controls.6/ColorSchemesPage.qml:72
-#: src/controls.6/ColorSchemesPage.qml:78
-#, kde-format
-msgid "Color Scheme"
-msgstr "Schema di colori"
+"X-Generator: TolkTolk\n"
 
 #: src/controls.6/ColorSchemesPage.qml:79
-#, kde-format
 msgid "Change the color scheme of the terminal."
 msgstr "Cambia lo schema di colori del terminale."
 
-#: src/controls.6/Terminal.qml:133
-#, kde-format
+#: src/controls.6/ColorSchemesPage.qml:72
+#: src/controls.6/ColorSchemesPage.qml:78
+msgid "Color Scheme"
+msgstr "Schema di colori"
+
+#: src/controls.6/Terminal.qml:143
 msgid "Copy"
 msgstr "Copia"
 
-#: src/controls.6/Terminal.qml:146
-#, kde-format
-msgid "Paste"
-msgstr "Incolla"
-
-#: src/controls.6/Terminal.qml:159
-#, kde-format
+#: src/controls.6/Terminal.qml:169
 msgid "Find"
 msgstr "Trova"
 
-#: src/controls.6/Terminal.qml:226
-#, kde-format
-msgid "Case Sensitive"
-msgstr "Distingui maiuscole"
-
-#: src/controls.6/Terminal.qml:233
-#, kde-format
-msgid "Whole Words Only"
-msgstr "Solo parole intere"
-
-#: src/controls.6/Terminal.qml:243
-#, kde-format
+#: src/controls.6/Terminal.qml:259
 msgid "Find..."
 msgstr "Trova..."
 
-#: src/controls.6/Terminal.qml:524
-#, kde-format
+#: src/controls.6/Terminal.qml:156
+msgid "Paste"
+msgstr "Incolla"
+
+#: src/controls.6/Terminal.qml:535
 msgid "Toggle Virtual Keyboard"
 msgstr "Commuta la tastiera virtuale"
+
+#, kde-format
+#~ msgid "Case Sensitive"
+#~ msgstr "Distingui maiuscole"
+
+#, kde-format
+#~ msgid "Whole Words Only"
+#~ msgstr "Solo parole intere"
