@@ -20,7 +20,7 @@ msgstr ""
 # Machine translated by TolkTolk.
 # TolkTolk records:
 # [["4ba8633549392748667f4cc2791c42445a9c4b6646a74886e09299f82911bb8a",
-# "contextual:542e031f43fc7fd54f73a3b2c6ed28b2f84304c1acef253d8bd797a8ecd77f7a"]]
+# "contextual:732c54b53c49eb7cacdae96e8916dc108b07bb132a9b3ceb0421a858d553429b"]]
 #: src/controls.6/ColorSchemesPage.qml:79
 msgid "Change the color scheme of the terminal."
 msgstr "Ändern Sie das Farbschema des Terminals."
@@ -28,7 +28,7 @@ msgstr "Ändern Sie das Farbschema des Terminals."
 # Machine translated by TolkTolk.
 # TolkTolk records:
 # [["a95c93a836cd1254f7e215bf18a375de7b968fb558c623fc9713de5b7c42abb7",
-# "contextual:5749a6211e42f33316fd8941c21ab1f7d505d331d8dbfa1fb3f888e1b468ef4a"]]
+# "contextual:85bec6d0123429bc4a8070cfb6b1adb01ac4ebc3d57ce948f06771eefeca2d97"]]
 #: src/controls.6/ColorSchemesPage.qml:72
 #: src/controls.6/ColorSchemesPage.qml:78
 msgid "Color Scheme"

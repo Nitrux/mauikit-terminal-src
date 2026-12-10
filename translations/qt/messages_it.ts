@@ -5,26 +5,26 @@
         <message>
             <source>Bell in session '%1'</source>
             <translatorcomment>Machine translated by TolkTolk.
-TolkTolk records: [["b820af78126fe8f0be66a86c961b2361c37daf5cf3b1b67fe0c1d7abcf0ab093", "contextual:79c6275d8de545cb46a135817f460c648e36ed9a934278770f3a094a6100b7fd"]]</translatorcomment>
+TolkTolk records: [["b820af78126fe8f0be66a86c961b2361c37daf5cf3b1b67fe0c1d7abcf0ab093", "contextual:e69877c0df49b1b20d0b9b8466e7735c0878debd40a134f67fc2eca85760a112"]]</translatorcomment>
             <translation>Suona la campanella nella sessione '%1'</translation>
         </message>
         <message>
             <source>Session '%1' exited with status %2.</source>
             <translatorcomment>Machine translated by TolkTolk.
-TolkTolk records: [["30dcdc46df878900d7d37da26457a2e07038c9bfd3aeda83a1f319bf99fe0528", "contextual:bd6cf418d46755209b4a0f84564d655aa68c9e26a015c9394b414c95dc3a30e2"]]</translatorcomment>
-            <translation>La sessione '%1' si è conclusa con lo stato %2.</translation>
+TolkTolk records: [["d2b2e32198681d21a4f1217e5173f490dbd96d575f4e72c517f65bd61eab07c4", "contextual:0d6a80f114f48936f1c4d25465f5cbca07a1aba9a9665afbe00e613c8f82c8e0"]]</translatorcomment>
+            <translation>La sessione ‘%1’ si è conclusa con lo stato %2.</translation>
         </message>
         <message>
             <source>Session '%1' crashed.</source>
             <translatorcomment>Machine translated by TolkTolk.
-TolkTolk records: [["d22929b346b7724ede78b5ffbc4f5dc26b918a09c1bfbbd2e5849424352cea1b", "contextual:7989ad23b2e1d0ab96e0e6ed7ec2a77c3b769718299eae59157dc766446b757f"]]</translatorcomment>
-            <translation>La sessione '%1' è andata in crash.</translation>
+TolkTolk records: [["9eb0074c3ffa313f04dce6eff6ecc0b9aa5152b75bb4bab36e7f901ca75d2041", "contextual:44b56fe359357aec927caaefa716becb0fc6eae9bbf94ee64ab2b826bfa18658"]]</translatorcomment>
+            <translation>La sessione ‘%1’ è andata in crash.</translation>
         </message>
         <message>
             <source>Session '%1' exited unexpectedly.</source>
             <translatorcomment>Machine translated by TolkTolk.
-TolkTolk records: [["af10b0a84c6c25da0e060dd07b486f7432a132b45fa9b7d86588c28233c1f8f6", "contextual:2cd1f9c6c1e574dfe1b112a1bc66894e9d0803c6be9f0ce26c0e47defce05b1d"]]</translatorcomment>
-            <translation>La sessione '%1' si è conclusa in modo inaspettato.</translation>
+TolkTolk records: [["bd8fbda57e7d533bd5ee4e6687c6d7d813037cd893f8f1c2ddb937b2cf4f7869", "contextual:2c69f6bea613a79999ac930be9ac80d9367d6007663c6fe7a34ed19e23949f3d"]]</translatorcomment>
+            <translation>La sessione ‘%1’ si è chiusa inaspettatamente.</translation>
         </message>
     </context>
     <context>
@@ -32,8 +32,8 @@ TolkTolk records: [["af10b0a84c6c25da0e060dd07b486f7432a132b45fa9b7d86588c28233c
         <message>
             <source>No keyboard translator available.  The information needed to convert key presses into characters to send to the terminal is missing.</source>
             <translatorcomment>Machine translated by TolkTolk.
-TolkTolk records: [["334b42d7944283ab9dfaa8385048d142ff3c3de2eb07061aeb4c859102d8f41e", "contextual:c63df6b26a6020cef49571eb5d0e7c97a1c77f421a7160a41750cbf13107526a"]]</translatorcomment>
-            <translation>Non è disponibile nessun traduttore di tastiera. Mancano le informazioni necessarie per convertire i tasti premuti in caratteri da inviare al terminale.</translation>
+TolkTolk records: [["850f7b906cc7d8298a5ce8387c2fc096a19e31b4eb9072e2f56de4d9fa2d0b3c", "contextual:8b7efff4023e76384d9fa67e1c15a84177a5134f7cc220a2f491bf57545bc7dd"]]</translatorcomment>
+            <translation>Non è disponibile nessun traduttore per tastiera. Mancano le informazioni necessarie per convertire i tasti premuti in caratteri da inviare al terminale.</translation>
         </message>
     </context>
     <context>
@@ -41,38 +41,38 @@ TolkTolk records: [["334b42d7944283ab9dfaa8385048d142ff3c3de2eb07061aeb4c859102d
         <message>
             <source>Un-named Color Scheme</source>
             <translatorcomment>Machine translated by TolkTolk.
-TolkTolk records: [["6b2eec6524d7971ca1d18a77ccf7d45c5fc08699186e544dcb0364fd8ef537c8", "contextual:4c49b3e32e292a38973a0664325da79e6de195f86846e284427b1b91a7b2d7ad"]]</translatorcomment>
+TolkTolk records: [["6b2eec6524d7971ca1d18a77ccf7d45c5fc08699186e544dcb0364fd8ef537c8", "contextual:53a1c85bd3b7a411d0faa32a6cb6de92e2ba7da236224145f8a20b65acc6a4cb"]]</translatorcomment>
             <translation>Schema di colori senza nome</translation>
         </message>
         <message>
             <source>Accessible Color Scheme</source>
             <translatorcomment>Machine translated by TolkTolk.
-TolkTolk records: [["097f149058f87ad61561bc499756007b3d78d639daab01a92c9b7bf3952d5eb2", "contextual:7098d3cc4950f206d6672f74ac7d8e2118391dd5d94bc3ee94150174acbafaf6"]]</translatorcomment>
+TolkTolk records: [["097f149058f87ad61561bc499756007b3d78d639daab01a92c9b7bf3952d5eb2", "contextual:47ddf4f2ca059f1d8986e2b012db1dbffadca5e2b494867b67b845bc343b6742"]]</translatorcomment>
             <translation>Schema di colori accessibile</translation>
         </message>
         <message>
             <source>Open Link</source>
             <translatorcomment>Machine translated by TolkTolk.
-TolkTolk records: [["883ba24b52a2c2b2a35dd9430a0c9457533ce51d2feab1911f4f3190af7c7a03", "contextual:6cde8e6b1bed9d58f16cedd907098fadb9f462988e16feadc1d58476d79687c9"]]</translatorcomment>
-            <translation>Apri Collegamento</translation>
+TolkTolk records: [["314666662c00302d31a9f81efb19260e9886d2aa4331ba257378577adbd450aa", "contextual:9912c8b5f059ea509d9fedbeb8093f019f64d5c8962d3972bcb2dfe516c7138c"]]</translatorcomment>
+            <translation>Apri collegamento</translation>
         </message>
         <message>
             <source>Copy Link Address</source>
             <translatorcomment>Machine translated by TolkTolk.
-TolkTolk records: [["2210ee24ba8b2d0b024cab496de9c855ca43a212b259d38ad1659ac45c95864d", "contextual:fa210806efc52708d051ce347841d1928505bcdcdcfb3bcc036477d457eb3d4a"]]</translatorcomment>
-            <translation>Copia Indirizzo Collegamento</translation>
+TolkTolk records: [["530f46b9830e3b57efe1da7f98e63e48ca4cdbd18b184b452f24c2d7a021d4f3", "contextual:1152942888024efbfee034c7df93e0f6fed64a1e23c1d435e76cae18b5742a00"]]</translatorcomment>
+            <translation>Copiare indirizzo del link</translation>
         </message>
         <message>
             <source>Send Email To...</source>
             <translatorcomment>Machine translated by TolkTolk.
-TolkTolk records: [["bbaef53663d8fa7c57a19979283c1d37118db51f8e984ea43e49ae0b8736df2f", "contextual:f356ee39183d52d251eca3e686d72d0bc35cf4c623d58272290da4f160ba547d"]]</translatorcomment>
-            <translation>Invia Email a...</translation>
+TolkTolk records: [["59c73a387c613bdf16592076149bbdc9c6aa3b44b770d6da85bd46e80afab2bb", "contextual:ce904f501bcaa81a4883d291eef1d4eaf9548a9b028a3602ff0cfb0777626899"]]</translatorcomment>
+            <translation>Invia email a...</translation>
         </message>
         <message>
             <source>Copy Email Address</source>
             <translatorcomment>Machine translated by TolkTolk.
-TolkTolk records: [["b6e845e3d79e07fa30fcbc02992a216c1b4790234f407d3f50f7ad8db6ada04e", "contextual:37bd1ddee0a1ec0b2c1f4691a010b1e585807477897fdba3adfb9d4864bdb9e4"]]</translatorcomment>
-            <translation>Copia Indirizzo Email</translation>
+TolkTolk records: [["2927728214f16bd7f16ca55702140b5938941787dfc4cebb0cb68870ce9dd2a1", "contextual:7e6e29c3edf38f8b2a5220bbcc01ff562e83b67713a05d9340f2c2a190e1c296"]]</translatorcomment>
+            <translation>Copiare indirizzo email</translation>
         </message>
     </context>
 </TS>

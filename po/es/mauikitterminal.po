@@ -26,7 +26,7 @@ msgstr "Cambiar el esquema de color del terminal."
 # Machine translated by TolkTolk.
 # TolkTolk records:
 # [["3874258fbb1c183d9fe336fced8a3d348d4c37e215e8fcbc96a975b1e36b234b",
-# "contextual:53dd59374a9170cad8c07f3971db855f2c4b909fe62510cc22eb6013a89fa32b"]]
+# "contextual:2139a8936dfba64bbee3bda041047e12afdc89068e88dc932aa6790fe8007fb5"]]
 #: src/controls.6/ColorSchemesPage.qml:72
 #: src/controls.6/ColorSchemesPage.qml:78
 msgid "Color Scheme"
