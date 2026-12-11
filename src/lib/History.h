@@ -389,6 +389,7 @@ protected:
     CharacterFormat *formatArray;
     quint16 length;
     quint16 *text;
+    quint64 *sequences = nullptr;
     quint16 formatLength;
     bool wrapped;
 };

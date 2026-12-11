@@ -8,6 +8,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 
 find_package(KF${KF_MAJOR_VERSION} REQUIRED COMPONENTS Pty)
 find_package(Qt6 REQUIRED COMPONENTS Core5Compat)
+find_package(ghostty-vt 1.0.2 REQUIRED CONFIG)
 
 # this lib uses them
 add_definitions(-DHAVE_POSIX_OPENPT -DHAVE_SYS_TIME_H)
@@ -38,7 +39,7 @@ set(lib_SRCS
     TerminalCharacterDecoder.cpp
     TerminalDisplay.cpp
     tools.cpp
-    Vt102Emulation.cpp)
+    GhosttyEmulation.cpp)
 
 add_library(${PROJECT_NAME} STATIC)
 target_sources(${PROJECT_NAME} PRIVATE ${lib_SRCS})
@@ -54,9 +55,17 @@ target_link_libraries(${PROJECT_NAME}
     KF${KF_MAJOR_VERSION}::ConfigCore
     KF${QT_MAJOR_VERSION}::Pty)
 
-target_link_libraries(${PROJECT_NAME} PUBLIC Qt::Core5Compat)
+target_link_libraries(${PROJECT_NAME} PUBLIC Qt::Core5Compat PRIVATE ghostty-vt::ghostty-vt)
 
 target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 install(DIRECTORY color-schemes DESTINATION ${KDE_INSTALL_QMLDIR}/org/mauikit/terminal)
 install(DIRECTORY kb-layouts DESTINATION ${KDE_INSTALL_QMLDIR}/org/mauikit/terminal)
+
+if(BUILD_TESTING)
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    add_executable(ghosttyemulationtest autotests/ghosttyemulationtest.cpp)
+    target_link_libraries(ghosttyemulationtest PRIVATE KTerminalLib Qt6::Test ghostty-vt::ghostty-vt)
+    target_compile_definitions(ghosttyemulationtest PRIVATE TERMINAL_KEYBOARD_DIR="${CMAKE_CURRENT_SOURCE_DIR}/kb-layouts")
+    add_test(NAME ghosttyemulationtest COMMAND ghosttyemulationtest)
+endif()

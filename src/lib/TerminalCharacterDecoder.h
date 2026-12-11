@@ -26,6 +26,7 @@
 #include "Character.h"
 
 #include <QList>
+#include <QPoint>
 
 class QTextStream;
 
@@ -90,6 +91,9 @@ public:
      * the output device is not a string.
      */
     QList<int> linePositions() const;
+    const QList<QPoint> &cellPositions() const;
+    const QList<QPoint> &cellEndPositions() const;
+    int textPosition(int line, int column) const;
     /** Enables recording of character positions at which new lines are added.  See linePositions() */
     void setRecordLinePositions(bool record);
 
@@ -104,6 +108,8 @@ private:
 
     bool _recordLinePositions;
     QList<int> _linePositions;
+    QList<QPoint> _cellPositions;
+    QList<QPoint> _cellEndPositions;
 };
 
 }

@@ -42,9 +42,9 @@ void HistorySearch::search()
 
     if (!m_regExp.isEmpty()) {
         if (m_forwards) {
-            found = search(m_startColumn, m_startLine, -1, m_emulation->lineCount()) || search(0, 0, m_startColumn, m_startLine);
+            found = search(m_startColumn, m_startLine, -1, m_emulation->lineCount() - 1) || search(0, 0, m_startColumn, m_startLine);
         } else {
-            found = search(0, 0, m_startColumn, m_startLine) || search(m_startColumn, m_startLine, -1, m_emulation->lineCount());
+            found = search(0, 0, m_startColumn, m_startLine) || search(m_startColumn, m_startLine, -1, m_emulation->lineCount() - 1);
         }
 
         if (found) {
@@ -61,6 +61,8 @@ bool HistorySearch::search(int startColumn, int startLine, int endColumn, int en
 {
     qDebug() << "search from" << startColumn << "," << startLine << "to" << endColumn << "," << endLine;
 
+    startLine = qMax(0, startLine);
+    endLine = qMin(endLine, m_emulation->lineCount() - 1);
     int linesRead = 0;
     int linesToRead = endLine - startLine + 1;
 
@@ -81,29 +83,17 @@ bool HistorySearch::search(int startColumn, int startLine, int endColumn, int en
         int chunkEndLine = blockStartLine + blockSize - 1;
         m_emulation->writeToStream(&decoder, blockStartLine, chunkEndLine);
 
-        // We search between startColumn in the first line of the string and endColumn in the last
-        // line of the string. First we calculate the position (in the string) of endColumn in the
-        // last line of the string
-        int endPosition;
-
-        // The String that Emulator.writeToStream produces has a newline at the end, and so ends with an
-        // empty line - we ignore that.
-        int numberOfLinesInString = decoder.linePositions().size() - 1;
-        if (numberOfLinesInString > 0 && endColumn > -1) {
-            endPosition = decoder.linePositions().at(numberOfLinesInString - 1) + endColumn;
-        } else {
-            endPosition = string.size();
-        }
-
-        // So now we can log for m_regExp in the string between startColumn and endPosition
+        const int firstPosition = blockStartLine == startLine ? decoder.textPosition(0, startColumn) : 0;
+        const int endPosition = chunkEndLine == endLine && endColumn >= 0
+            ? decoder.textPosition(chunkEndLine - blockStartLine, endColumn) : string.size();
         int matchStart;
         if (m_forwards) {
-            matchStart = m_regExp.indexIn(string, startColumn);
+            matchStart = m_regExp.indexIn(string, firstPosition);
             if (matchStart >= endPosition)
                 matchStart = -1;
         } else {
             matchStart = m_regExp.lastIndexIn(string, endPosition - 1);
-            if (matchStart < startColumn)
+            if (matchStart < firstPosition)
                 matchStart = -1;
         }
 
@@ -111,14 +101,12 @@ bool HistorySearch::search(int startColumn, int startLine, int endColumn, int en
             int matchEnd = matchStart + m_regExp.matchedLength() - 1;
             qDebug() << "Found in string from" << matchStart << "to" << matchEnd;
 
-            // Translate startPos and endPos to startColum, startLine, endColumn and endLine in history.
-            int startLineNumberInString = findLineNumberInString(decoder.linePositions(), matchStart);
-            m_foundStartColumn = matchStart - decoder.linePositions().at(startLineNumberInString);
-            m_foundStartLine = startLineNumberInString + startLine + linesRead;
-
-            int endLineNumberInString = findLineNumberInString(decoder.linePositions(), matchEnd);
-            m_foundEndColumn = matchEnd - decoder.linePositions().at(endLineNumberInString);
-            m_foundEndLine = endLineNumberInString + startLine + linesRead;
+            const QPoint firstCell = decoder.cellPositions().value(matchStart);
+            const QPoint lastCell = decoder.cellEndPositions().value(matchEnd);
+            m_foundStartColumn = firstCell.x();
+            m_foundStartLine = firstCell.y() + blockStartLine;
+            m_foundEndColumn = lastCell.x();
+            m_foundEndLine = lastCell.y() + blockStartLine;
 
             qDebug() << "m_foundStartColumn" << m_foundStartColumn << "m_foundStartLine" << m_foundEndLine << "m_foundEndColumn" << m_foundEndColumn
                      << "m_foundEndLine" << m_foundEndLine;

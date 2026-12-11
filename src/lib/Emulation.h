@@ -171,7 +171,7 @@ public:
     /** Returns the history store used by this emulation.  See setHistory() */
     const HistoryType &history() const;
     /** Clears the history scroll. */
-    void clearHistory();
+    virtual void clearHistory();
 
     /**
      * Copies the output history from @p startLine to @p endLine
@@ -293,7 +293,7 @@ public Q_SLOTS:
      * @param buffer A string of characters received from the terminal program.
      * @param len The length of @p buffer
      */
-    void receiveData(const char *buffer, int len);
+    virtual void receiveData(const char *buffer, int len);
 
 Q_SIGNALS:
 
@@ -445,6 +445,7 @@ Q_SIGNALS:
     void outputFromKeypressEvent(void);
 
 protected:
+    void setOutputUpdatesEnabled(bool enabled);
     virtual void setMode(int mode) = 0;
     virtual void resetMode(int mode) = 0;
 
@@ -501,6 +502,7 @@ private Q_SLOTS:
     void bracketedPasteModeChanged(bool bracketedPasteMode);
 
 private:
+    bool _outputUpdatesEnabled = true;
     bool _usesMouse;
     bool _bracketedPasteMode;
     QTimer _bulkTimer1;

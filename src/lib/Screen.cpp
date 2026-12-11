@@ -1331,3 +1331,71 @@ void Screen::fillWithDefaultChar(std::span<Character> dest, int count)
     for (int i = 0; i < count; i++)
         dest[i] = defaultChar;
 }
+
+void Screen::appendExternalHistory(const QVector<Character> &cells, LineProperty properties)
+{
+    const int previousLines = history->getLines();
+    if (hasScroll()) {
+        history->addCellsVector(cells);
+        history->addLine(properties & LINE_WRAPPED);
+    }
+    const int dropped = previousLines + 1 - history->getLines();
+    _droppedLines += dropped;
+    ++_scrolledLines;
+    _lastScrolledRegion = QRect(0, 0, columns, lines);
+    // Keep the presentation mirror aligned before comparing changed cells.
+    for (int y = 0; y + 1 < lines; ++y) {
+        screenLines[y] = std::move(screenLines[y + 1]);
+        lineProperties[y] = lineProperties[y + 1];
+    }
+    screenLines[lines - 1].clear();
+    lineProperties[lines - 1] = LINE_DEFAULT;
+
+    // Selection coordinates address history and the active image together.
+    if (selBegin != -1) {
+        selBegin -= dropped * columns;
+        selTopLeft -= dropped * columns;
+        selBottomRight -= dropped * columns;
+        if (selBottomRight < 0) {
+            clearSelection();
+        } else {
+            selTopLeft = qMax(0, selTopLeft);
+            selBegin = qMax(0, selBegin);
+        }
+    }
+}
+
+void Screen::setExternalImage(const QVector<QVector<Character>> &image, const QVector<LineProperty> &properties,
+                              int newColumns, QPoint cursor, bool cursorVisible, bool reverseVideo)
+{
+    if (lines != image.size() || columns != newColumns) {
+        clearSelection();
+        lines = image.size();
+        columns = newColumns;
+        _topMargin = 0;
+        _bottomMargin = lines - 1;
+    } else if (selBegin != -1) {
+        // Keep selections in archived history and unchanged screen cells.
+        for (int y = 0; y < lines; ++y) {
+            for (int x = 0; x < columns; ++x) {
+                if (screenLines[y].value(x, defaultChar) != image[y].value(x, defaultChar)
+                    && isSelected(x, history->getLines() + y)) {
+                    clearSelection();
+                    break;
+                }
+            }
+            if (selBegin == -1)
+                break;
+        }
+    }
+    screenLines = image;
+    screenLines.resize(lines + 1);
+    lineProperties.resize(lines + 1);
+    for (int y = 0; y < lines; ++y)
+        lineProperties[y] = properties[y];
+    lineProperties[lines] = LINE_DEFAULT;
+    cuX = qBound(0, cursor.x(), columns - 1);
+    cuY = qBound(0, cursor.y(), lines - 1);
+    currentModes[MODE_Cursor] = cursorVisible;
+    currentModes[MODE_Screen] = reverseVideo;
+}

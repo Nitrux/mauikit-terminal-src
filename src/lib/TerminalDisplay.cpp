@@ -335,7 +335,9 @@ std::span<const ColorEntry> TerminalDisplay::colorTable() const
 
 void TerminalDisplay::setBackgroundColor(const QColor &color)
 {
+    _configuredColorTable[DEFAULT_BACK_COLOR].color = color;
     _colorTable[DEFAULT_BACK_COLOR].color = color;
+    Q_EMIT colorTableChanged();
     // _colorTable[DEFAULT_BACK_COLOR].color.setAlphaF(m_backgroundOpacity);    
     //     if(m_scheme)
     //     {
@@ -362,7 +364,9 @@ QColor TerminalDisplay::backgroundColor() const
 
 void TerminalDisplay::setForegroundColor(const QColor &color)
 {
+    _configuredColorTable[DEFAULT_FORE_COLOR].color = color;
     _colorTable[DEFAULT_FORE_COLOR].color = color;
+    Q_EMIT colorTableChanged();
     update();
     Q_EMIT foregroundColorChanged();
 }
@@ -374,8 +378,38 @@ QColor TerminalDisplay::foregroundColor() const
 
 void TerminalDisplay::setColorTable(std::array<ColorEntry, TABLE_COLORS> &&table)
 {
+    _configuredColorTable = table;
     _colorTable = std::move(table);
-    // setBackgroundColor(_colorTable[DEFAULT_BACK_COLOR].color);
+    Q_EMIT colorTableChanged();
+}
+
+std::span<const ColorEntry> TerminalDisplay::configuredColorTable() const
+{
+    return _configuredColorTable;
+}
+
+void TerminalDisplay::setTerminalColors(const QColor &foreground, const QColor &background, const QList<QColor> &palette)
+{
+    const bool foregroundChanged = _colorTable[DEFAULT_FORE_COLOR].color != foreground;
+    const bool backgroundChanged = _colorTable[DEFAULT_BACK_COLOR].color != background;
+    _colorTable[DEFAULT_FORE_COLOR].color = foreground;
+    _colorTable[DEFAULT_BACK_COLOR].color = background;
+    for (int index = 0; index < qMin(256, int(palette.size())); ++index) {
+        _terminalPalette[index] = palette[index];
+        if (index < 16)
+            _colorTable[2 + index % 8 + (index >= 8 ? BASE_COLORS : 0)].color = palette[index];
+    }
+    // Effective terminal colors are not new profile defaults. Do not feed them
+    // back through colorTableChanged, which would make OSC overrides permanent.
+    if (backgroundChanged) {
+        auto value = this->palette();
+        value.setColor(backgroundRole(), background);
+        setPalette(value);
+        Q_EMIT backgroundColorChanged();
+    }
+    if (foregroundChanged)
+        Q_EMIT foregroundColorChanged();
+    update();
 }
 
 /* ------------------------------------------------------------------------- */
@@ -1028,7 +1062,7 @@ void TerminalDisplay::drawCharacters(QPainter &painter, const QRect &rect, const
 
     // setup pen
     const CharacterColor &textColor = (invertCharacterColor ? style->backgroundColor : style->foregroundColor);
-    const QColor color = textColor.color(_colorTable);
+    const QColor color = textColor.color(_colorTable, _terminalPalette);
     QPen pen = painter.pen();
     if (pen.color() != color) {
         pen.setColor(color);
@@ -1072,8 +1106,8 @@ void TerminalDisplay::drawTextFragment(QPainter &painter, const QRect &rect, con
     painter.save();
     
     // setup painter
-    const QColor foregroundColor = style->foregroundColor.color(_colorTable);
-    const QColor backgroundColor = style->backgroundColor.color(_colorTable);
+    const QColor foregroundColor = style->foregroundColor.color(_colorTable, _terminalPalette);
+    const QColor backgroundColor = style->backgroundColor.color(_colorTable, _terminalPalette);
     
     // draw background if different from the display's background color
     if (backgroundColor != this->backgroundColor())
@@ -1461,6 +1495,7 @@ void TerminalDisplay::setBlinkingTextEnabled(bool blink)
 
 void TerminalDisplay::focusOutEvent(QFocusEvent *)
 {
+    _pressedKeys.clear();
     Q_EMIT termLostFocus();
     // trigger a repaint of the cursor so that it is both visible (in case
     // it was hidden during blinking)
@@ -1707,12 +1742,11 @@ void TerminalDisplay::drawContents(QPainter &paint, const QRect &rect)
             // is this a single character or a sequence of characters ?
             if (_image[loc(x, y)].rendition & RE_EXTENDED_CHAR) {
                 // sequence of characters
-                ushort extendedCharLength = 0;
+                qsizetype extendedCharLength = 0;
                 std::span chars = ExtendedCharTable::instance.lookupExtendedChar(_image[loc(x, y)].charSequence, extendedCharLength);
-                for (int index = 0; index < extendedCharLength; index++) {
-                    Q_ASSERT(p < bufferSize);
-                    unistr[p++] = chars[index];
-                }
+                unistr = QString::fromUtf16(reinterpret_cast<const char16_t *>(chars.data()), extendedCharLength);
+                p = unistr.size();
+                c = unistr.isEmpty() ? 0 : unistr.front().unicode();
             } else {
                 // single character
                 c = _image[loc(x, y)].character.unicode();
@@ -2799,6 +2833,12 @@ int TerminalDisplay::motionAfterPasting()
     return mMotionAfterPasting;
 }
 
+void TerminalDisplay::keyReleaseEvent(QKeyEvent *event)
+{
+    if (_pressedKeys.release(event) && !m_readOnly)
+        Q_EMIT keyReleasedSignal(event);
+}
+
 void TerminalDisplay::keyPressEvent(QKeyEvent *event)
 {
     if(m_readOnly)
@@ -2863,6 +2903,7 @@ void TerminalDisplay::keyPressEvent(QKeyEvent *event)
     
     if ( emitKeyPressSignal )
     {
+        _pressedKeys.press(event);
         Q_EMIT keyPressedSignal(event, false);
         
         if(event->modifiers().testFlag(Qt::ShiftModifier)
@@ -3410,7 +3451,12 @@ void TerminalDisplay::simulateKeyPress(int key, int modifiers, bool pressed, qui
     Q_UNUSED(nativeScanCode);
     QEvent::Type type = pressed ? QEvent::KeyPress : QEvent::KeyRelease;
     QKeyEvent event = QKeyEvent(type, key, (Qt::KeyboardModifier)modifiers, text);
-    keyPressedSignal(&event, false);
+    if (pressed) {
+        _pressedKeys.press(&event);
+        Q_EMIT keyPressedSignal(&event, false);
+    } else if (_pressedKeys.release(&event)) {
+        Q_EMIT keyReleasedSignal(&event);
+    }
 }
 
 void TerminalDisplay::simulateKeySequence(const QKeySequence &keySequence)

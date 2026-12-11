@@ -211,7 +211,7 @@ public:
      * The @p palette is only used if this color is one of the 16 system colors, otherwise
      * it is ignored.
      */
-    constexpr QColor color(std::span<const ColorEntry> palette) const;
+    constexpr QColor color(std::span<const ColorEntry> palette, std::span<const QColor> terminalPalette = {}) const;
 
     /**
      * Compares two colors and returns true if they represent the same color value and
@@ -265,7 +265,7 @@ constexpr inline const QColor color256(quint8 u, std::span<const ColorEntry> bas
     return QColor(gray, gray, gray);
 }
 
-constexpr inline QColor CharacterColor::color(std::span<const ColorEntry> base) const
+constexpr inline QColor CharacterColor::color(std::span<const ColorEntry> base, std::span<const QColor> terminalPalette) const
 {
     switch (_colorSpace) {
     case COLOR_SPACE_DEFAULT:
@@ -273,6 +273,8 @@ constexpr inline QColor CharacterColor::color(std::span<const ColorEntry> base) 
     case COLOR_SPACE_SYSTEM:
         return base[_u + 2 + (_v ? BASE_COLORS : 0)].color;
     case COLOR_SPACE_256:
+        if (_u < terminalPalette.size() && terminalPalette[_u].isValid())
+            return terminalPalette[_u];
         return color256(_u, base);
     case COLOR_SPACE_RGB:
         return {_u, _v, _w};

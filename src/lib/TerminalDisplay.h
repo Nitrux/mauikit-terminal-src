@@ -24,6 +24,7 @@
 
 // Konsole
 #include "Character.h"
+#include "TerminalKeyState.h"
 #include "Filter.h"
 #include "qtermwidget.h"
 
@@ -208,6 +209,8 @@ public:
 
     /** Sets the terminal color palette used by the display. */
     void setColorTable(std::array<ColorEntry, TABLE_COLORS> &&table);
+    std::span<const ColorEntry> configuredColorTable() const;
+    void setTerminalColors(const QColor &foreground, const QColor &background, const QList<QColor> &palette);
 
     /**
      * Sets the seed used to generate random colors for the display
@@ -741,6 +744,8 @@ Q_SIGNALS:
      * Emitted when the user presses a key whilst the terminal widget has focus.
      */
     void keyPressedSignal(QKeyEvent *e, bool fromPaste);
+    void keyReleasedSignal(QKeyEvent *event);
+    void colorTableChanged();
 
     /**
      * A mouse event occurred.
@@ -813,6 +818,7 @@ protected:
     void focusInEvent(QFocusEvent *event) override;
     void focusOutEvent(QFocusEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
+    void keyReleaseEvent(QKeyEvent *event) override;
     void mouseDoubleClickEvent(QMouseEvent *ev) override;
     void mousePressEvent(QMouseEvent *) override;
     void mouseReleaseEvent(QMouseEvent *) override;
@@ -995,6 +1001,9 @@ private:
     QVector<LineProperty> _lineProperties;
 
     std::array<ColorEntry, TABLE_COLORS> _colorTable;
+    std::array<ColorEntry, TABLE_COLORS> _configuredColorTable;
+    std::array<QColor, 256> _terminalPalette;
+    TerminalKeyState _pressedKeys;
     uint _randomSeed;
 
     bool _resizing;

@@ -643,9 +643,14 @@ CompactHistoryLine::CompactHistoryLine(const TextLine &line, CompactHistoryBlock
             k++;
         }
 
+        if (std::any_of(line.cbegin(), line.cend(), [](const Character &cell) { return cell.rendition & RE_EXTENDED_CHAR; }))
+            sequences = new quint64[line.size()]{};
+
         // copy character values
         for (int i = 0; i < line.size(); i++) {
             text[i] = line[i].character.unicode();
+            if (sequences)
+                sequences[i] = line[i].charSequence;
             // kDebug() << "char " << i << " at mem " << &(text[i]);
         }
     }
@@ -654,6 +659,7 @@ CompactHistoryLine::CompactHistoryLine(const TextLine &line, CompactHistoryBlock
 
 CompactHistoryLine::~CompactHistoryLine()
 {
+    delete[] sequences;
     // kDebug() << "~CHL";
     if (length > 0) {
         blockList.deallocate(text);
@@ -670,6 +676,7 @@ void CompactHistoryLine::getCharacter(int index, Character &r)
         formatPos++;
 
     r.character = text[index];
+    r.charSequence = sequences ? sequences[index] : 0;
     r.rendition = formatArray[formatPos].rendition;
     r.foregroundColor = formatArray[formatPos].fgColor;
     r.backgroundColor = formatArray[formatPos].bgColor;

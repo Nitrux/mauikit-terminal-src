@@ -55,8 +55,9 @@ bool PlainTextDecoder::trailingWhitespace() const
 void PlainTextDecoder::begin(QTextStream *output)
 {
     _output = output;
-    if (!_linePositions.isEmpty())
-        _linePositions.clear();
+    _linePositions.clear();
+    _cellPositions.clear();
+    _cellEndPositions.clear();
 }
 void PlainTextDecoder::end()
 {
@@ -70,6 +71,26 @@ void PlainTextDecoder::setRecordLinePositions(bool record)
 QList<int> PlainTextDecoder::linePositions() const
 {
     return _linePositions;
+}
+
+const QList<QPoint> &PlainTextDecoder::cellPositions() const
+{
+    return _cellPositions;
+}
+
+const QList<QPoint> &PlainTextDecoder::cellEndPositions() const
+{
+    return _cellEndPositions;
+}
+
+int PlainTextDecoder::textPosition(int line, int column) const
+{
+    for (qsizetype index = 0; index < _cellPositions.size(); ++index) {
+        const QPoint cell = _cellPositions[index];
+        if (cell.y() > line || (cell.y() == line && cell.x() >= column))
+            return index;
+    }
+    return _cellPositions.size();
 }
 
 void PlainTextDecoder::decodeLine(std::span<const Character> characters, LineProperty /*properties*/)
@@ -104,7 +125,7 @@ void PlainTextDecoder::decodeLine(std::span<const Character> characters, LinePro
     // line
     if (!_includeTrailingWhitespace) {
         for (int i = count - 1; i >= 0; i--) {
-            if (characters[i].character != u' ')
+            if ((characters[i].rendition & RE_EXTENDED_CHAR) || characters[i].character != u' ')
                 break;
             else
                 outputCount--;
@@ -112,8 +133,24 @@ void PlainTextDecoder::decodeLine(std::span<const Character> characters, LinePro
     }
 
     for (int i = 0; i < outputCount;) {
-        plainText.push_back(characters[i].character);
-        i += qMax(1, konsole_wcwidth(characters[i].character));
+        const int firstUnit = plainText.size();
+        const int column = i;
+        if (characters[i].rendition & RE_EXTENDED_CHAR) {
+            qsizetype length = 0;
+            const auto sequence = ExtendedCharTable::instance.lookupExtendedChar(characters[i].charSequence, length);
+            plainText += QString::fromUtf16(reinterpret_cast<const char16_t *>(sequence.data()), length);
+            // Cell width is supplied by the terminal, including emoji presentation.
+            i += i + 1 < outputCount && characters[i + 1].character.isNull() ? 2 : 1;
+        } else {
+            plainText.push_back(characters[i].character);
+            i += qMax(1, konsole_wcwidth(characters[i].character));
+        }
+        if (_recordLinePositions) {
+            for (qsizetype unit = firstUnit; unit < plainText.size(); ++unit) {
+                _cellPositions.append(QPoint(column, _linePositions.size() - 1));
+                _cellEndPositions.append(QPoint(i - 1, _linePositions.size() - 1));
+            }
+        }
     }
     *_output << plainText;
 }

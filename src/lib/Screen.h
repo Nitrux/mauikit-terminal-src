@@ -73,6 +73,11 @@ public:
     Screen(int lines, int columns);
     ~Screen();
 
+    // Presentation and history updates from an external terminal backend.
+    void setExternalImage(const QVector<QVector<Character>> &image, const QVector<LineProperty> &properties,
+                          int columns, QPoint cursor, bool cursorVisible, bool reverseVideo);
+    void appendExternalHistory(const QVector<Character> &cells, LineProperty properties);
+
     // VT100/2 Operations
     // Cursor Movement
 

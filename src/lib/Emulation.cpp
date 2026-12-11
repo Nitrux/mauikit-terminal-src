@@ -323,8 +323,17 @@ int Emulation::lineCount() const
 #define BULK_TIMEOUT1 10
 #define BULK_TIMEOUT2 40
 
+void Emulation::setOutputUpdatesEnabled(bool enabled)
+{
+    if (!enabled)
+        showBulk();
+    _outputUpdatesEnabled = enabled;
+}
+
 void Emulation::showBulk()
 {
+    if (!_outputUpdatesEnabled)
+        return;
     _bulkTimer1.stop();
     _bulkTimer2.stop();
 
@@ -336,6 +345,8 @@ void Emulation::showBulk()
 
 void Emulation::bufferedUpdate()
 {
+    if (!_outputUpdatesEnabled)
+        return;
     _bulkTimer1.setSingleShot(true);
     _bulkTimer1.start(BULK_TIMEOUT1);
     if (!_bulkTimer2.isActive()) {
@@ -374,73 +385,25 @@ QSize Emulation::imageSize() const
     return {_currentScreen->getColumns(), _currentScreen->getLines()};
 }
 
-ushort ExtendedCharTable::extendedCharHash(ushort *unicodePoints, ushort length) const
+quint64 ExtendedCharTable::createExtendedChar(const ushort *unicodePoints, qsizetype length)
 {
-    ushort hash = 0;
-    for (ushort i = 0; i < length; i++) {
-        hash = 31 * hash + unicodePoints[i];
-    }
-    return hash;
-}
-bool ExtendedCharTable::extendedCharMatch(ushort hash, ushort *unicodePoints, ushort length) const
-{
-    std::span entry = extendedCharTable.at(hash);
+    const QString text = QString::fromUtf16(reinterpret_cast<const char16_t *>(unicodePoints), length);
+    const auto found = identifiers.constFind(text);
+    if (found != identifiers.cend())
+        return found.value();
 
-    // compare given length with stored sequence length ( given as the first ushort in the
-    // stored buffer )
-    if (entry.empty() || entry[0] != length)
-        return false;
-    // if the lengths match, each character must be checked.  the stored buffer starts at
-    // entry[1]
-    for (int i = 0; i < length; i++) {
-        if (entry[i + 1] != unicodePoints[i])
-            return false;
-    }
-    return true;
-}
-ushort ExtendedCharTable::createExtendedChar(ushort *unicodePoints, ushort length)
-{
-    // look for this sequence of points in the table
-    ushort hash = extendedCharHash(unicodePoints, length);
-
-    // check existing entry for match
-    while (extendedCharTable.contains(hash)) {
-        if (extendedCharMatch(hash, unicodePoints, length)) {
-            // this sequence already has an entry in the table,
-            // return its hash
-            return hash;
-        } else {
-            // if hash is already used by another, different sequence of unicode character
-            // points then try next hash
-            hash++;
-        }
-    }
-
-    // add the new sequence to the table and
-    // return that index
-    std::vector<ushort> buffer(length + 1);
-    buffer[0] = length;
-    for (int i = 0; i < length; i++)
-        buffer[i + 1] = unicodePoints[i];
-
-    extendedCharTable.insert({hash, std::move(buffer)});
-
-    return hash;
+    // Vector indices have no 16-bit hash space or collision-probing loop.
+    const quint64 identifier = extendedCharTable.size() + 1;
+    extendedCharTable.emplace_back(unicodePoints, unicodePoints + length);
+    identifiers.insert(text, identifier);
+    return identifier;
 }
 
-std::span<const ushort> ExtendedCharTable::lookupExtendedChar(ushort hash, ushort &length) const
+std::span<const ushort> ExtendedCharTable::lookupExtendedChar(quint64 identifier, qsizetype &length) const
 {
-    // lookup index in table and if found, set the length
-    // argument and return a pointer to the character sequence
-
-    std::span buffer = extendedCharTable.at(hash);
-    if (!buffer.empty()) {
-        length = buffer[0];
-        return buffer.subspan(1);
-    } else {
-        length = 0;
-        return std::span<ushort>();
-    }
+    const auto &text = extendedCharTable.at(identifier - 1);
+    length = text.size();
+    return text;
 }
 
 ExtendedCharTable::ExtendedCharTable() = default;

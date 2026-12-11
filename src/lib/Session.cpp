@@ -39,7 +39,7 @@
 // #include "kptyprocess.h"
 #include "ShellCommand.h"
 #include "TerminalDisplay.h"
-#include "Vt102Emulation.h"
+#include "GhosttyEmulation.h"
 #include "kptydevice.h"
 
 // QMLTermWidget
@@ -78,7 +78,7 @@ Session::Session(QObject *parent)
     ptySlaveFd = _shellProcess->pty()->slaveFd();
 
     // create emulation backend
-    _emulation = std::make_unique<Vt102Emulation>();
+    _emulation = std::make_unique<GhosttyEmulation>();
 
     connect(_emulation.get(), &Emulation::titleChanged, this, &Session::setUserTitle);
     connect(_emulation.get(), &Emulation::stateSet, this, &Session::activityStateSet);
@@ -87,7 +87,7 @@ Session::Session(QObject *parent)
 
     connect(_emulation.get(), &Emulation::imageResizeRequest, this, &Session::onEmulationSizeChange);
     connect(_emulation.get(), &Emulation::imageSizeChanged, this, &Session::onViewSizeChange);
-    connect(_emulation.get(), &Vt102Emulation::cursorChanged, this, &Session::cursorChanged);
+    connect(_emulation.get(), &Emulation::cursorChanged, this, &Session::cursorChanged);
 
     // connect teletype to emulation backend
     _shellProcess->setUtf8Mode(_emulation->utf8());
@@ -158,6 +158,17 @@ void Session::setView(TerminalDisplay *widget)
     if (_emulation != nullptr) {
         // connect emulation - view signals and slots
         connect(widget, &TerminalDisplay::keyPressedSignal, _emulation.get(), &Emulation::sendKeyEvent);
+        connect(widget, &TerminalDisplay::keyReleasedSignal, _emulation.get(), [this](QKeyEvent *event) {
+            _emulation->sendKeyEvent(event, false);
+        });
+        auto backend = static_cast<GhosttyEmulation *>(_emulation.get());
+        connect(widget, &TerminalDisplay::colorTableChanged, backend, [widget, backend] {
+            backend->setColors(widget->configuredColorTable());
+        });
+        connect(backend, &GhosttyEmulation::colorsChanged, widget, &TerminalDisplay::setTerminalColors);
+        backend->setColors(widget->configuredColorTable());
+        connect(widget, &TerminalDisplay::termGetFocus, backend, &GhosttyEmulation::focusGained);
+        connect(widget, &TerminalDisplay::termLostFocus, backend, &GhosttyEmulation::focusLost);
         connect(widget, &TerminalDisplay::mouseSignal, _emulation.get(), &Emulation::sendMouseEvent);
         connect(widget, &TerminalDisplay::sendStringToEmu, _emulation.get(), [this](auto string) {
             _emulation->sendString(string);

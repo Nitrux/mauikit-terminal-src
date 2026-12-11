@@ -81,18 +81,10 @@ public:
     {
     }
 
-    union {
-        /** The unicode character value for this character. */
-        QChar character;
-        /**
-         * Experimental addition which allows a single Character instance to contain more than
-         * one unicode character.
-         *
-         * charSequence is a hash code which can be used to look up the unicode
-         * character sequence in the ExtendedCharTable used to create the sequence.
-         */
-        quint16 charSequence;
-    };
+    /** First UTF-16 unit, or zero for the trailing cell of a wide glyph. */
+    QChar character;
+    /** Stable identifier for a grapheme when RE_EXTENDED_CHAR is set. */
+    quint64 charSequence = 0;
 
     /** A combination of RENDITION flags which specify options for drawing the character. */
     quint8 rendition;
@@ -133,7 +125,7 @@ public:
 
 inline bool operator==(const Character &a, const Character &b)
 {
-    return a.character == b.character && a.rendition == b.rendition && a.foregroundColor == b.foregroundColor && a.backgroundColor == b.backgroundColor;
+    return a.character == b.character && (!(a.rendition & RE_EXTENDED_CHAR) || a.charSequence == b.charSequence) && a.rendition == b.rendition && a.foregroundColor == b.foregroundColor && a.backgroundColor == b.backgroundColor;
 }
 
 inline bool operator!=(const Character &a, const Character &b)
@@ -163,10 +155,9 @@ inline ColorEntry::FontWeight Character::fontWeight(const ColorEntry *base) cons
 }
 
 /**
- * A table which stores sequences of unicode characters, referenced
- * by hash keys.  The hash key itself is the same size as a unicode
- * character ( ushort ) so that it can occupy the same space in
- * a structure.
+ * Interned Unicode graphemes with stable identifiers. Identifiers are stored
+ * separately from the leading UTF-16 unit so they cannot be confused with a
+ * wide-character spacer. Entries also remain valid in file-backed history.
  */
 class ExtendedCharTable
 {
@@ -177,41 +168,35 @@ public:
 
     /**
      * Adds a sequences of unicode characters to the table and returns
-     * a hash code which can be used later to look up the sequence
+     * an identifier which can be used later to look up the sequence
      * using lookupExtendedChar()
      *
-     * If the same sequence already exists in the table, the hash
+     * If the same sequence already exists in the table, the identifier
      * of the existing sequence will be returned.
      *
      * @param unicodePoints An array of unicode character points
      * @param length Length of @p unicodePoints
      */
-    ushort createExtendedChar(ushort *unicodePoints, ushort length);
+    quint64 createExtendedChar(const ushort *unicodePoints, qsizetype length);
     /**
      * Looks up and returns a pointer to a sequence of unicode characters
      * which was added to the table using createExtendedChar().
      *
-     * @param hash The hash key returned by createExtendedChar()
+     * @param identifier The identifier returned by createExtendedChar()
      * @param length This variable is set to the length of the
      * character sequence.
      *
      * @return A unicode character sequence of size @p length.
      */
-    std::span<const ushort> lookupExtendedChar(ushort hash, ushort &length) const;
+    std::span<const ushort> lookupExtendedChar(quint64 identifier, qsizetype &length) const;
 
     /** The global ExtendedCharTable instance. */
     static ExtendedCharTable instance;
 
 private:
-    // calculates the hash key of a sequence of unicode points of size 'length'
-    ushort extendedCharHash(ushort *unicodePoints, ushort length) const;
-    // tests whether the entry in the table specified by 'hash' matches the
-    // character sequence 'unicodePoints' of size 'length'
-    bool extendedCharMatch(ushort hash, ushort *unicodePoints, ushort length) const;
-    // internal, maps hash keys to character sequence buffers.  The first ushort
-    // in each value is the length of the buffer, followed by the ushorts in the buffer
-    // themselves.
-    std::unordered_map<ushort, std::vector<ushort>> extendedCharTable;
+    QHash<QString, quint64> identifiers;
+    std::vector<std::vector<ushort>> extendedCharTable;
+
 };
 
 }
