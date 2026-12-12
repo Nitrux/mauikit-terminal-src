@@ -4,9 +4,6 @@
 
 _Terminal integration and UI components for MauiKit applications._
 
-> [!NOTE]  
-> Terminal emulation uses libghostty-vt 1.0.2 or newer.
-
 # Issues
 
 If you find problems with the contents of this repository, please create an issue and use the **🐞 Bug report** template.
