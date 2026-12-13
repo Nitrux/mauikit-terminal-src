@@ -405,7 +405,11 @@ Maui.Page
                 swipeDelta: kterminal.fontMetrics.height
                 
                 // Mouse actions
-                onMouseMoveDetected:(x, y, button, buttons, modifiers) => kterminal.simulateMouseMove(x, y, button, buttons, modifiers);
+                onMouseMoveDetected:(x, y, button, buttons, modifiers) =>
+                {
+                    cursorShape = kterminal.isLinkAt(x, y) ? Qt.PointingHandCursor : Qt.IBeamCursor;
+                    kterminal.simulateMouseMove(x, y, button, buttons, modifiers);
+                }
                 onDoubleClickDetected:(x, y, button, buttons, modifiers) => kterminal.simulateMouseDoubleClick(x, y, button, buttons, modifiers);
                 onMousePressDetected:(x, y, button, buttons, modifiers) =>
                 {

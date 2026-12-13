@@ -29,6 +29,7 @@
 #include <QAbstractButton>
 #include <QApplication>
 #include <QClipboard>
+#include <QDesktopServices>
 #include <QDrag>
 #include <QEvent>
 #include <QFile>
@@ -617,6 +618,12 @@ TerminalDisplay::TerminalDisplay(QQuickItem *parent)
 , m_scheme(nullptr)
 {
     initResource();
+
+    auto urlFilter = std::make_unique<UrlFilter>();
+    connect(urlFilter.get(), &UrlFilter::activated, this, [](const QUrl &url, bool) {
+        QDesktopServices::openUrl(url);
+    });
+    _filterChain->addFilter(std::move(urlFilter));
     
     // terminal applications are not designed with Right-To-Left in mind,
     // so the layout is forced to Left-To-Right
@@ -2017,6 +2024,17 @@ void TerminalDisplay::mousePressEvent(QMouseEvent *ev)
     auto charPos = getCharacterPosition(ev->pos());
     QPoint pos = charPos;
     auto [charColumn, charLine] = charPos;
+
+    if (ev->button() == Qt::LeftButton && (ev->modifiers() & Qt::ControlModifier)
+        && (_mouseMarks || (ev->modifiers() & Qt::ShiftModifier))) {
+        // Refresh against the current viewport, including scrolled output.
+        processFilters();
+        Filter::HotSpot *spot = _filterChain->hotSpotAt(charLine, charColumn);
+        if (spot && spot->type() == Filter::HotSpot::Link) {
+            spot->activate(QLatin1String("click-action"));
+            return;
+        }
+    }
     
     if (ev->button() == Qt::LeftButton) {
         _lineSelectionMode = false;
@@ -2055,9 +2073,6 @@ void TerminalDisplay::mousePressEvent(QMouseEvent *ev)
                 Q_EMIT mouseSignal(0, charColumn + 1, charLine + 1 + _scrollBar->value() - _scrollBar->maximum(), 0);
             }
             
-            Filter::HotSpot *spot = _filterChain->hotSpotAt(charLine, charColumn);
-            if (spot && spot->type() == Filter::HotSpot::Link)
-                spot->activate(QLatin1String("click-action"));
         }
     } else if (ev->button() == Qt::MiddleButton) {
         if (_mouseMarks || (ev->modifiers() & Qt::ShiftModifier))
@@ -3491,6 +3506,17 @@ void TerminalDisplay::simulateWheel(int x, int y, int buttons, int modifiers, QP
                       Qt::ScrollBegin,
                       false);
     wheelEvent(&event);
+}
+
+bool TerminalDisplay::isLinkAt(int x, int y)
+{
+    if (!_screenWindow || !contentsRect().contains(QPoint(x, y)))
+        return false;
+
+    processFilters();
+    const auto position = getCharacterPosition(QPoint(x, y));
+    const auto *spot = _filterChain->hotSpotAt(position.lines, position.columns);
+    return spot && spot->type() == Filter::HotSpot::Link;
 }
 
 void TerminalDisplay::simulateMouseMove(int x, int y, int button, int buttons, int modifiers)

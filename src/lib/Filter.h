@@ -163,7 +163,7 @@ protected:
     void getLineColumn(int position, int &startLine, int &startColumn);
 
 private:
-    std::multimap<int, std::unique_ptr<HotSpot>> _hotspots;
+    std::multimap<int, HotSpot *> _hotspots;
     std::vector<std::unique_ptr<HotSpot>> _hotspotList;
 
     const QList<int> *_linePositions;

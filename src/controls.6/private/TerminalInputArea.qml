@@ -20,6 +20,7 @@ import QtQuick 2.4
 Item
 {
     property bool touchAreaPressed: false
+    property alias cursorShape: mouseArea.cursorShape
     property real swipeDelta: units.gu(1)
 
     // Mouse signals
@@ -209,6 +210,8 @@ Item
         enabled: !parent.touchAreaPressed
         acceptedButtons: Qt.AllButtons
         cursorShape: Qt.IBeamCursor
+        hoverEnabled: true
+        onExited: cursorShape = Qt.IBeamCursor
 
         z: parent.z
 

@@ -227,10 +227,11 @@ Filter::HotSpot::~HotSpot() = default;
 
 void Filter::addHotSpot(std::unique_ptr<HotSpot> &&spot)
 {
+    HotSpot *const hotspot = spot.get();
     _hotspotList.push_back(std::move(spot));
 
-    for (int line = spot->startLine(); line <= spot->endLine(); line++) {
-        _hotspots.insert({line, std::move(spot)});
+    for (int line = hotspot->startLine(); line <= hotspot->endLine(); line++) {
+        _hotspots.insert({line, hotspot});
     }
 }
 
@@ -242,8 +243,9 @@ const std::vector<std::unique_ptr<Filter::HotSpot>> &Filter::hotSpots() const
 QList<Filter::HotSpot *> Filter::hotSpotsAtLine(int line) const
 {
     QList<Filter::HotSpot *> filters;
-    for (auto it = _hotspots.find(line); it != _hotspots.cend(); it++) {
-        filters.push_back(it->second.get());
+    const auto [begin, end] = _hotspots.equal_range(line);
+    for (auto it = begin; it != end; ++it) {
+        filters.push_back(it->second);
     }
     return filters;
 }

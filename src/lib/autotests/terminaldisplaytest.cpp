@@ -2,8 +2,12 @@
 #include "GhosttyEmulation.h"
 #include "TerminalDisplay.h"
 #include "Session.h"
+#include "ScreenWindow.h"
 
+#include <QDesktopServices>
 #include <QFontDatabase>
+#include <QSignalSpy>
+#include <QUrl>
 #include <QQuickWindow>
 #include <QTest>
 #include <QSGGeometryNode>
@@ -12,6 +16,23 @@
 #include <atomic>
 
 using namespace Konsole;
+
+class UrlHandler : public QObject
+{
+    Q_OBJECT
+public:
+    UrlHandler() { QDesktopServices::setUrlHandler(QStringLiteral("https"), this, "open"); }
+    ~UrlHandler() override { QDesktopServices::unsetUrlHandler(QStringLiteral("https")); }
+    int requests = 0;
+    QUrl lastUrl;
+
+public Q_SLOTS:
+    void open(const QUrl &url)
+    {
+        ++requests;
+        lastUrl = url;
+    }
+};
 
 class RenderProbe : public TerminalDisplay
 {
@@ -51,6 +72,72 @@ class TerminalDisplayTest : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    void controlClickOpensUrl_data()
+    {
+        QTest::addColumn<int>("columns");
+        QTest::addColumn<int>("line");
+        QTest::newRow("single-line") << 80 << 0;
+        QTest::newRow("wrapped") << 20 << 1;
+    }
+
+    void controlClickOpensUrl()
+    {
+        QFETCH(int, columns);
+        QFETCH(int, line);
+        UrlHandler handler;
+        GhosttyEmulation terminal;
+        QQuickWindow window;
+        TerminalDisplay display(window.contentItem());
+        display.setVTFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+        const QSize cell = display.property("fontMetrics").toSize();
+        display.setWidth(cell.width() * columns);
+        display.setHeight(cell.height() * 8);
+        terminal.setImageSize(display.lines(), display.columns());
+        display.setScreenWindow(terminal.createWindow());
+        const QByteArray url("https://nxos.org/documentation/software-management/appfinder/");
+        const auto feed = [&](const QByteArray &bytes) {
+            terminal.receiveData(bytes.constData(), bytes.size());
+            display.screenWindow()->notifyOutputChanged();
+        };
+        feed(url);
+        const int x = cell.width() * 5;
+        const int y = cell.height() * line + cell.height() / 2;
+        const auto click = [&](Qt::KeyboardModifiers modifiers) {
+            display.simulateMousePress(x, y, Qt::LeftButton, Qt::LeftButton, modifiers);
+            display.simulateMouseRelease(x, y, Qt::LeftButton, Qt::NoButton, modifiers);
+        };
+        // Ordinary selection must not launch the browser.
+        click(Qt::NoModifier);
+        QCOMPARE(handler.requests, 0);
+        click(Qt::ControlModifier);
+        QCOMPARE(handler.requests, 1);
+        QCOMPARE(handler.lastUrl, QUrl(QString::fromLatin1(url)));
+
+        // Applications with mouse reporting keep Ctrl-click; Shift explicitly
+        // overrides their mouse handling for local link activation.
+        display.setUsesMouse(false);
+        QSignalSpy mouse(&display, &TerminalDisplay::mouseSignal);
+        click(Qt::ControlModifier);
+        QCOMPARE(handler.requests, 1);
+        QCOMPARE(mouse.count(), 2);
+        mouse.clear();
+        click(Qt::ControlModifier | Qt::ShiftModifier);
+        QCOMPARE(handler.requests, 2);
+        QCOMPARE(mouse.count(), 0);
+
+        // A cached hotspot must not open a link after its text disappears.
+        display.setUsesMouse(true);
+        feed("\033[2J\033[H");
+        click(Qt::ControlModifier);
+        QCOMPARE(handler.requests, 2);
+
+        // Whitespace after one URL must not pick a URL from a later line.
+        feed("https://nxos.org/\r\nhttps://nxos.org/docs");
+        display.updateFilters();
+        QVERIFY(display.filterChain()->hotSpotAt(0, 5));
+        QVERIFY(!display.filterChain()->hotSpotAt(0, display.columns() - 1));
+    }
+
     void sessionMouseModeKeepsShellClicksLocal()
     {
         Session session;
