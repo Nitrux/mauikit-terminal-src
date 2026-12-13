@@ -24,6 +24,7 @@
 
 // Konsole
 #include "Character.h"
+#include "TerminalImage.h"
 #include "TerminalKeyState.h"
 #include "Filter.h"
 #include "qtermwidget.h"
@@ -858,6 +859,12 @@ protected:
 
     // QMLTermWidget
     void paint(QPainter *painter) override;
+    QSGNode *updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *data) override;
+
+public:
+    void setInlineImages(const QVector<TerminalImage> &images, qint64 historyLines);
+
+protected:
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
     void geometryChanged(const QRectF &newGeometry, const QRectF &oldGeometry) override;
 #else
@@ -1097,6 +1104,8 @@ private:
     QFont m_font;
     QPalette m_palette;
     QPalette::ColorRole m_color_role;
+    QVector<TerminalImage> _inlineImages;
+    qint64 _imageHistoryLines = 0;
     KSession *m_session = nullptr;
     bool m_full_cursor_height;
 

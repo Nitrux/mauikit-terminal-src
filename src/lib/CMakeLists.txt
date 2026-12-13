@@ -7,7 +7,7 @@ endif()
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 
 find_package(KF${KF_MAJOR_VERSION} REQUIRED COMPONENTS Pty)
-find_package(Qt6 REQUIRED COMPONENTS Core5Compat)
+find_package(Qt6 REQUIRED COMPONENTS Core5Compat ShaderTools)
 find_package(ghostty-vt 1.0.2 REQUIRED CONFIG)
 
 # this lib uses them
@@ -38,11 +38,18 @@ set(lib_SRCS
     ShellCommand.cpp
     TerminalCharacterDecoder.cpp
     TerminalDisplay.cpp
+    TerminalDisplaySceneGraph.cpp
     tools.cpp
-    GhosttyEmulation.cpp)
+    GhosttyEmulation.cpp
+    GhosttyImages.cpp)
 
 add_library(${PROJECT_NAME} STATIC)
 target_sources(${PROJECT_NAME} PRIVATE ${lib_SRCS})
+qt_add_shaders(${PROJECT_NAME} terminal_image_shaders
+    BATCHABLE
+    PREFIX /mauikit-terminal
+    FILES shaders/terminalimage.vert shaders/terminalimage.frag)
+
 set_property(TARGET ${PROJECT_NAME} PROPERTY POSITION_INDEPENDENT_CODE ON)
 
 target_link_libraries(${PROJECT_NAME}
@@ -68,4 +75,8 @@ if(BUILD_TESTING)
     target_link_libraries(ghosttyemulationtest PRIVATE KTerminalLib Qt6::Test ghostty-vt::ghostty-vt)
     target_compile_definitions(ghosttyemulationtest PRIVATE TERMINAL_KEYBOARD_DIR="${CMAKE_CURRENT_SOURCE_DIR}/kb-layouts")
     add_test(NAME ghosttyemulationtest COMMAND ghosttyemulationtest)
+    add_executable(terminaldisplaytest autotests/terminaldisplaytest.cpp)
+    target_link_libraries(terminaldisplaytest PRIVATE KTerminalLib Qt6::Test ghostty-vt::ghostty-vt)
+    add_test(NAME terminaldisplaytest COMMAND terminaldisplaytest)
+    set_tests_properties(terminaldisplaytest PROPERTIES LABELS "graphics")
 endif()

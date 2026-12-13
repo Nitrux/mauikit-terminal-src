@@ -680,6 +680,10 @@ void CompactHistoryLine::getCharacter(int index, Character &r)
     r.rendition = formatArray[formatPos].rendition;
     r.foregroundColor = formatArray[formatPos].fgColor;
     r.backgroundColor = formatArray[formatPos].bgColor;
+    r.backgroundExplicit = formatArray[formatPos].backgroundExplicit;
+    r.underlineStyle = formatArray[formatPos].underlineStyle;
+    r.underlineUsesForeground = formatArray[formatPos].underlineUsesForeground;
+    r.underlineColor = formatArray[formatPos].underlineColor;
 }
 
 void CompactHistoryLine::getCharacters(Character *array, int length, int startColumn)

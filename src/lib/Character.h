@@ -73,7 +73,7 @@ public:
     constexpr inline Character(quint16 _c = ' ',
                                CharacterColor _f = CharacterColor(COLOR_SPACE_DEFAULT, DEFAULT_FORE_COLOR),
                                CharacterColor _b = CharacterColor(COLOR_SPACE_DEFAULT, DEFAULT_BACK_COLOR),
-                               quint8 _r = DEFAULT_RENDITION)
+                               quint16 _r = DEFAULT_RENDITION)
         : character(_c)
         , rendition(_r)
         , foregroundColor(_f)
@@ -87,7 +87,11 @@ public:
     quint64 charSequence = 0;
 
     /** A combination of RENDITION flags which specify options for drawing the character. */
-    quint8 rendition;
+    quint16 rendition;
+    bool backgroundExplicit = false;
+    quint8 underlineStyle = 0;
+    bool underlineUsesForeground = true;
+    CharacterColor underlineColor = CharacterColor(COLOR_SPACE_DEFAULT, DEFAULT_FORE_COLOR);
 
     /** The foreground color used to draw this character. */
     CharacterColor foregroundColor;
@@ -125,12 +129,12 @@ public:
 
 inline bool operator==(const Character &a, const Character &b)
 {
-    return a.character == b.character && (!(a.rendition & RE_EXTENDED_CHAR) || a.charSequence == b.charSequence) && a.rendition == b.rendition && a.foregroundColor == b.foregroundColor && a.backgroundColor == b.backgroundColor;
+    return a.character == b.character && (!(a.rendition & RE_EXTENDED_CHAR) || a.charSequence == b.charSequence) && a.rendition == b.rendition && a.foregroundColor == b.foregroundColor && a.backgroundColor == b.backgroundColor && a.underlineStyle == b.underlineStyle && a.underlineColor == b.underlineColor && a.underlineUsesForeground == b.underlineUsesForeground && a.backgroundExplicit == b.backgroundExplicit;
 }
 
 inline bool operator!=(const Character &a, const Character &b)
 {
-    return a.character != b.character || a.rendition != b.rendition || a.foregroundColor != b.foregroundColor || a.backgroundColor != b.backgroundColor;
+    return !(a == b);
 }
 
 inline bool Character::isTransparent(const ColorEntry *base) const
@@ -141,7 +145,7 @@ inline bool Character::isTransparent(const ColorEntry *base) const
 
 inline bool Character::equalsFormat(const Character &other) const
 {
-    return backgroundColor == other.backgroundColor && foregroundColor == other.foregroundColor && rendition == other.rendition;
+    return backgroundColor == other.backgroundColor && foregroundColor == other.foregroundColor && rendition == other.rendition && underlineStyle == other.underlineStyle && underlineColor == other.underlineColor && underlineUsesForeground == other.underlineUsesForeground && backgroundExplicit == other.backgroundExplicit;
 }
 
 inline ColorEntry::FontWeight Character::fontWeight(const ColorEntry *base) const

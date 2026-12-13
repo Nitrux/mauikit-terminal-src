@@ -405,6 +405,7 @@ void Screen::setDefaultMargins()
 
 void Screen::reverseRendition(Character &p) const
 {
+    p.backgroundExplicit = true;
     CharacterColor f = p.foregroundColor;
     CharacterColor b = p.backgroundColor;
 

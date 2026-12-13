@@ -43,6 +43,7 @@
 #include <QPixmap>
 #include <QSet>
 #include <QRegularExpression>
+#include <QResource>
 #include <QScrollBar>
 #include <QStyle>
 #include <QTextLayout>
@@ -61,7 +62,11 @@
 
 inline void initResource()
 {
-    // Q_INIT_RESOURCE(terminal);
+    static const bool images = [] {
+        Q_INIT_RESOURCE(terminal_image_shaders);
+        return true;
+    }();
+    Q_UNUSED(images);
 }
 
 using namespace Konsole;
@@ -661,9 +666,8 @@ TerminalDisplay::TerminalDisplay(QQuickItem *parent)
     _scrollBar->setVisible(false);
     connect(_scrollBar, &QAbstractSlider::valueChanged, this, &TerminalDisplay::scrollbarParamsChanged);
     
-    // TODO Forcing rendering to Framebuffer. We need to determine if this is ok
-    // always or if we need to make this customizable.
-    setRenderTarget(QQuickPaintedItem::FramebufferObject);
+    // Terminal contents are submitted directly to the Qt Quick scene graph.
+    // Keep the painted-item base for source compatibility with existing clients.
     
     //  setFocusPolicy( Qt::WheelFocus );
     
@@ -3104,6 +3108,7 @@ void TerminalDisplay::clearImage()
         _image[i].foregroundColor = CharacterColor(COLOR_SPACE_DEFAULT, DEFAULT_FORE_COLOR);
         _image[i].backgroundColor = CharacterColor(COLOR_SPACE_DEFAULT, DEFAULT_BACK_COLOR);
         _image[i].rendition = DEFAULT_RENDITION;
+        _image[i].backgroundExplicit = false;
     }
 }
 
@@ -3321,14 +3326,14 @@ void TerminalDisplay::update(const QRegion &region)
     //        for (QRect rect : rects) {
     //            QQuickPaintedItem::update(rect.adjusted(-1, -1, +1, +1));
     //        }
-    QQuickPaintedItem::update(region.boundingRect().adjusted(-1, -1, +1, +1));
+    QQuickItem::update();
     
     Q_EMIT imagePainted();
 }
 
 void TerminalDisplay::update()
 {
-    QQuickPaintedItem::update(contentsRect());
+    QQuickItem::update();
 }
 
 QRect TerminalDisplay::contentsRect() const

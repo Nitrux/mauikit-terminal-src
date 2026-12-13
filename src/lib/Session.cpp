@@ -32,6 +32,7 @@
 #include <QFile>
 #include <QRegExp>
 #include <QRegularExpression>
+#include <QQuickWindow>
 #include <QStringList>
 #include <QtDebug>
 
@@ -167,6 +168,21 @@ void Session::setView(TerminalDisplay *widget)
         });
         connect(backend, &GhosttyEmulation::colorsChanged, widget, &TerminalDisplay::setTerminalColors);
         backend->setColors(widget->configuredColorTable());
+        connect(backend, &GhosttyEmulation::imagesChanged, widget, &TerminalDisplay::setInlineImages);
+        widget->setInlineImages(backend->inlineImages(), backend->imageHistoryLines());
+        const auto updateCellSize = [widget, backend] {
+            const qreal ratio = widget->window() ? widget->window()->effectiveDevicePixelRatio() : 1;
+            backend->setCellSize((QSizeF(widget->property("fontMetrics").toSize()) * ratio).toSize());
+        };
+        connect(widget, &TerminalDisplay::changedFontMetricSignal, backend, [updateCellSize](int, int) { updateCellSize(); });
+        connect(widget, &QQuickItem::windowChanged, backend, [backend, updateCellSize](QQuickWindow *window) {
+            if (window)
+                connect(window, &QQuickWindow::afterAnimating, backend, updateCellSize);
+            updateCellSize();
+        });
+        if (widget->window())
+            connect(widget->window(), &QQuickWindow::afterAnimating, backend, updateCellSize);
+        updateCellSize();
         connect(widget, &TerminalDisplay::termGetFocus, backend, &GhosttyEmulation::focusGained);
         connect(widget, &TerminalDisplay::termLostFocus, backend, &GhosttyEmulation::focusLost);
         connect(widget, &TerminalDisplay::mouseSignal, _emulation.get(), &Emulation::sendMouseEvent);
@@ -176,9 +192,13 @@ void Session::setView(TerminalDisplay *widget)
 
         // allow emulation to notify view when the foreground process
         // indicates whether or not it is interested in mouse signals
-        connect(_emulation.get(), &Emulation::programUsesMouseChanged, widget, &TerminalDisplay::setUsesMouse);
+        // The view's legacy flag enables local text selection, so it is
+        // the inverse of the application's mouse-reporting mode.
+        connect(_emulation.get(), &Emulation::programUsesMouseChanged, widget, [widget](bool reporting) {
+            widget->setUsesMouse(!reporting);
+        });
 
-        widget->setUsesMouse(_emulation->programUsesMouse());
+        widget->setUsesMouse(!_emulation->programUsesMouse());
 
         connect(_emulation.get(), &Emulation::programBracketedPasteModeChanged, widget, &TerminalDisplay::setBracketedPasteMode);
 

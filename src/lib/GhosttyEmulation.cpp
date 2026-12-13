@@ -54,15 +54,27 @@ Character character(GhosttyCell raw, const GhosttyStyle &style, const std::vecto
         require(ghostty_cell_get(raw, GHOSTTY_CELL_DATA_COLOR_RGB, &rgb));
         result.backgroundColor = CharacterColor(COLOR_SPACE_RGB, (rgb.r << 16) | (rgb.g << 8) | rgb.b);
     }
+    result.backgroundExplicit = style.bg_color.tag != GHOSTTY_STYLE_COLOR_NONE
+        || tag == GHOSTTY_CELL_CONTENT_BG_COLOR_PALETTE || tag == GHOSTTY_CELL_CONTENT_BG_COLOR_RGB
+        || (style.flags & GHOSTTY_STYLE_FLAG_INVERSE);
     if (style.flags & GHOSTTY_STYLE_FLAG_BOLD) result.rendition |= RE_BOLD;
     if (style.flags & GHOSTTY_STYLE_FLAG_ITALIC) result.rendition |= RE_ITALIC;
     if (style.flags & GHOSTTY_STYLE_FLAG_FAINT) result.rendition |= RE_FAINT;
     if (style.flags & GHOSTTY_STYLE_FLAG_BLINK) result.rendition |= RE_BLINK;
-    if (GHOSTTY_STYLE_UNDERLINE(style)) result.rendition |= RE_UNDERLINE;
+    result.underlineStyle = GHOSTTY_STYLE_UNDERLINE(style);
+    result.underlineUsesForeground = style.underline_color.tag == GHOSTTY_STYLE_COLOR_NONE;
+    result.underlineColor = color(style.underline_color, DEFAULT_FORE_COLOR);
+    if (result.underlineStyle) result.rendition |= RE_UNDERLINE;
+    if (style.flags & GHOSTTY_STYLE_FLAG_STRIKETHROUGH) result.rendition |= RE_STRIKEOUT;
+    if (style.flags & GHOSTTY_STYLE_FLAG_OVERLINE) result.rendition |= RE_OVERLINE;
     if (style.flags & GHOSTTY_STYLE_FLAG_INVERSE)
         std::swap(result.foregroundColor, result.backgroundColor);
     if (style.flags & GHOSTTY_STYLE_FLAG_INVISIBLE)
         result.foregroundColor = result.backgroundColor;
+
+    // Kitty virtual image placeholders carry protocol metadata, not text.
+    if (!grapheme.empty() && grapheme.front() == 0x10eeee)
+        result.rendition |= RE_CONCEAL;
 
     GhosttyCellWide wide{};
     require(ghostty_cell_get(raw, GHOSTTY_CELL_DATA_WIDE, &wide));
@@ -84,6 +96,7 @@ Character character(GhosttyCell raw, const GhosttyStyle &style, const std::vecto
 
 GhosttyEmulation::GhosttyEmulation()
 {
+    initializeImages();
     require(ghostty_terminal_new(nullptr, &_terminal, _primaryScreen->getColumns(), _primaryScreen->getLines()));
     require(ghostty_render_state_new(nullptr, &_renderState));
     require(ghostty_render_state_row_iterator_new(nullptr, &_rows));
@@ -93,7 +106,9 @@ GhosttyEmulation::GhosttyEmulation()
     require(ghostty_terminal_set(_terminal, GHOSTTY_TERMINAL_OPT_USERDATA, this));
     const auto write = +[](GhosttyTerminal, void *context, const uint8_t *bytes, size_t length) {
         auto self = static_cast<GhosttyEmulation *>(context);
-        Q_EMIT self->sendData(reinterpret_cast<const char *>(bytes), int(length));
+        const QByteArray response = QByteArray::fromRawData(reinterpret_cast<const char *>(bytes), qsizetype(length));
+        if (!self->observeImageResponse(response))
+            Q_EMIT self->sendData(reinterpret_cast<const char *>(bytes), int(length));
     };
     require(ghostty_terminal_set(_terminal, GHOSTTY_TERMINAL_OPT_WRITE_PTY, reinterpret_cast<const void *>(write)));
     const auto bell = +[](GhosttyTerminal, void *context) {
@@ -126,6 +141,23 @@ GhosttyEmulation::GhosttyEmulation()
     const auto resetCallback = +[](GhosttyTerminal, void *context) {
         auto self = static_cast<GhosttyEmulation *>(context);
         self->_heldHistory.clear();
+        self->_screenImages[0].clear();
+        self->_screenImages[1].clear();
+        self->_archivedLines = 0;
+        self->_numberedImageIds[0].clear();
+        self->_numberedImageIds[1].clear();
+        self->_imageParents[0].clear();
+        self->_imageParents[1].clear();
+        self->_liveImagePlacements[0].clear();
+        self->_liveImagePlacements[1].clear();
+        self->_imagePlacementCountsBefore.clear();
+        self->_imagePlacementInfo[0].clear();
+        self->_imageChunkHeader[0].clear();
+        self->_imageChunkQuiet[0] = 0;
+        self->_imagePlacementInfo[1].clear();
+        self->_imageChunkHeader[1].clear();
+        self->_imageChunkQuiet[1] = 0;
+        self->_imageReplyActive = false;
         self->Emulation::clearHistory();
     };
     require(ghostty_terminal_set(_terminal, GHOSTTY_TERMINAL_OPT_RESET, reinterpret_cast<const void *>(resetCallback)));
@@ -162,15 +194,26 @@ GhosttyEmulation::GhosttyEmulation()
     require(ghostty_terminal_set(_terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES, &unlimited));
     const bool pullHistory = false;
     require(ghostty_terminal_set(_terminal, GHOSTTY_TERMINAL_OPT_RESIZE_PULL_SCROLLBACK, &pullHistory));
-    // The existing display renders text, rather than Kitty image placements.
-    const uint64_t imageLimit = 0;
+    const uint64_t imageLimit = 64 * 1024 * 1024;
     require(ghostty_terminal_set(_terminal, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT, &imageLimit));
+    require(ghostty_render_state_image_iterator_new(nullptr, &_imageIterator));
+    require(ghostty_kitty_graphics_placement_iterator_new(nullptr, &_storagePlacements));
+    _imageClock.start();
+    _imageTimer.setSingleShot(true);
+    connect(&_imageTimer, &QTimer::timeout, this, [this] {
+        updateImage();
+        bufferedUpdate();
+    });
     setCodec(LocaleCodec);
     updateImage();
 }
 
 GhosttyEmulation::~GhosttyEmulation()
 {
+    if (_imageVerifier)
+        ghostty_terminal_free(_imageVerifier);
+    ghostty_kitty_graphics_placement_iterator_free(_storagePlacements);
+    ghostty_render_state_image_iterator_free(_imageIterator);
     ghostty_key_event_free(_keyEvent);
     ghostty_key_encoder_free(_keyEncoder);
     ghostty_render_state_row_cells_free(_cells);
@@ -222,6 +265,7 @@ void GhosttyEmulation::writeUtf8(const QByteArray &bytes)
             ghostty_terminal_vt_write(_terminal, reinterpret_cast<const uint8_t *>(bytes.constData() + start), offset - start);
         } else {
             const char byte = bytes[offset];
+            observeImageByte(byte);
             if (byte == '\033')
                 _sequence.clear();
             // Leading zeroes do not increase a CSI parameter's numeric value.
@@ -235,6 +279,7 @@ void GhosttyEmulation::writeUtf8(const QByteArray &bytes)
         }
         require(ghostty_terminal_get(_terminal, GHOSTTY_TERMINAL_DATA_VT_GROUND, &_atGround));
         if (_atGround) {
+            applyArchivedImageCommand();
             // ED 3 must clear the archived scrollback too. The VT parser remains
             // entirely in libghostty; this observes the storage-side operation.
             observeSequence();
@@ -267,6 +312,8 @@ void GhosttyEmulation::observeSequence()
     bool valid = false;
     if (parameter.toUInt(&valid) == 3 && valid) {
         _heldHistory.clear();
+        _screenImages[0].clear();
+        _archivedLines = 0;
         Emulation::clearHistory();
     }
 }
@@ -337,6 +384,7 @@ void GhosttyEmulation::discardGhosttyHistory()
     const size_t unlimited = std::numeric_limits<size_t>::max();
     require(ghostty_terminal_set(_terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES, &zero));
     require(ghostty_terminal_set(_terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES, &unlimited));
+    discardImageHistoryPlacements();
 }
 
 void GhosttyEmulation::archiveHistory()
@@ -355,14 +403,21 @@ void GhosttyEmulation::archiveHistory()
             _primaryScreen->appendExternalHistory(cells, properties);
         }
     }
-    if (rows)
+    if (rows) {
+        // Capture placements before removing Ghostty scrollback. Their line
+        // coordinates must follow MauiKit history, including bounded history.
+        require(ghostty_render_state_update(_renderState, _terminal));
+        _archivedLines += rows;
+        updateInlineImages();
         discardGhosttyHistory();
+    }
 }
 
 void GhosttyEmulation::updateImage()
 {
     if (_renderHeld)
         return;
+    tickInlineImages();
     require(ghostty_render_state_update(_renderState, _terminal));
     require(ghostty_render_state_get(_renderState, GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, &_rows));
     GhosttyRenderStateColors colors = GHOSTTY_INIT_SIZED(GhosttyRenderStateColors);
@@ -434,6 +489,7 @@ void GhosttyEmulation::updateImage()
     const bool paste = modeEnabled(GHOSTTY_MODE_BRACKETED_PASTE);
     if (paste != programBracketedPasteMode())
         Q_EMIT programBracketedPasteModeChanged(paste);
+    updateInlineImages();
     require(ghostty_render_state_clean(_renderState));
 }
 
@@ -442,7 +498,7 @@ void GhosttyEmulation::setImageSize(int lines, int columns)
     if (lines < 1 || columns < 1 || lines > std::numeric_limits<uint16_t>::max() || columns > std::numeric_limits<uint16_t>::max()
         || imageSize() == QSize(columns, lines))
         return;
-    require(ghostty_terminal_resize(_terminal, columns, lines, 0, 0));
+    require(ghostty_terminal_resize(_terminal, columns, lines, _cellSize.width(), _cellSize.height()));
     archiveHistory();
     flushHeldHistory();
     updateImage();
@@ -453,8 +509,11 @@ void GhosttyEmulation::setImageSize(int lines, int columns)
 void GhosttyEmulation::clearHistory()
 {
     _heldHistory.clear();
+    _screenImages[0].clear();
+    _archivedLines = 0;
     Emulation::clearHistory();
     discardGhosttyHistory();
+    updateImage();
     bufferedUpdate();
 }
 
@@ -468,10 +527,27 @@ void GhosttyEmulation::clearEntireScreen()
     if (_renderHeld)
         endRenderHold();
     updateImage();
+    const bool primary = !alternateScreen();
+    const auto savedImages = _screenImages[primary ? 0 : 1];
     _currentScreen->clearEntireScreen();
+    if (primary)
+        _archivedLines += _currentScreen->getLines() - 1;
     const QByteArray clear("\033[2J");
     ghostty_terminal_vt_write(_terminal, reinterpret_cast<const uint8_t *>(clear.constData()), clear.size());
     discardGhosttyHistory();
+    if (primary) {
+        _screenImages[0].clear();
+        for (auto image : savedImages) {
+            const qint64 available = (_archivedLines - image.line) * image.cellSize.height() - image.offset.y();
+            if (available <= 0)
+                continue;
+            image.archiveEnd = image.archiveEnd < 0 ? _archivedLines : qMin(image.archiveEnd, _archivedLines);
+            // CSI 2J may free live image storage. The externally archived
+            // placement must still accompany the text that was just saved.
+            image.detached = true;
+            _screenImages[0].append(std::move(image));
+        }
+    }
     updateImage();
     bufferedUpdate();
 }
@@ -482,11 +558,37 @@ void GhosttyEmulation::reset()
     const uint8_t cancel = 0x18;
     ghostty_terminal_vt_write(_terminal, &cancel, 1);
     ghostty_terminal_reset(_terminal);
+    _screenImages[0].clear();
+    _screenImages[1].clear();
+    _archivedLines = 0;
+    _numberedImageIds[0].clear();
+    _numberedImageIds[1].clear();
+    _imageParents[0].clear();
+    _imageParents[1].clear();
+    _liveImagePlacements[0].clear();
+    _liveImagePlacements[1].clear();
+    _imagePlacementCountsBefore.clear();
+    _imagePlacementInfo[0].clear();
+    _imageChunkHeader[0].clear();
+    _imageChunkQuiet[0] = 0;
+    _imagePlacementInfo[1].clear();
+    _imageChunkHeader[1].clear();
+    _imageChunkQuiet[1] = 0;
+    _imageReplyActive = false;
     _renderHeld = false;
     _holdTimer.stop();
     setOutputUpdatesEnabled(true);
     _heldHistory.clear();
     _sequence.clear();
+    _imageHeader.clear();
+    _completedImageHeader.clear();
+    _imageCommandState = 0;
+    _imageCommandBegun = false;
+    _imagePayloadSeen = false;
+    _imageValidatePayload = false;
+    _imageValidateInitiation = false;
+    _imagePayloadAccepted = true;
+    _completedImageAccepted = true;
     _atGround = true;
     _clearRequested = false;
     setCodec(LocaleCodec);
@@ -543,6 +645,9 @@ void GhosttyEmulation::focusGained()
 void GhosttyEmulation::sendMouseEvent(int cb, int cx, int cy, int eventType)
 {
     if (cx < 1 || cy < 1)
+        return;
+    bool reporting = false;
+    if (ghostty_terminal_get(_terminal, GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING, &reporting) != GHOSTTY_SUCCESS || !reporting)
         return;
 
     // With the exception of the 1006 mode, button release is encoded in cb.

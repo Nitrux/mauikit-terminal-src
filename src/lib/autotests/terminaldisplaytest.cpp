@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include "GhosttyEmulation.h"
+#include "TerminalDisplay.h"
+#include "Session.h"
+
+#include <QFontDatabase>
+#include <QQuickWindow>
+#include <QTest>
+#include <QSGGeometryNode>
+#include <QSGTextureMaterial>
+#include <QSet>
+#include <atomic>
+
+using namespace Konsole;
+
+class RenderProbe : public TerminalDisplay
+{
+public:
+    using TerminalDisplay::TerminalDisplay;
+    std::atomic<int> imageNodes{0};
+    std::atomic<int> imageTextures{0};
+
+protected:
+    QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *data) override
+    {
+        auto *root = TerminalDisplay::updatePaintNode(old, data);
+        QSet<QSGTexture *> textures;
+        int nodes = 0;
+        const auto inspect = [&](auto &&self, QSGNode *node) -> void {
+            if (!node)
+                return;
+            if (node->type() == QSGNode::GeometryNodeType) {
+                auto *geometry = static_cast<QSGGeometryNode *>(node);
+                if (auto *material = dynamic_cast<QSGTextureMaterial *>(geometry->material())) {
+                    ++nodes;
+                    textures.insert(material->texture());
+                }
+            }
+            for (auto *child = node->firstChild(); child; child = child->nextSibling())
+                self(self, child);
+        };
+        inspect(inspect, root);
+        imageNodes.store(nodes);
+        imageTextures.store(textures.size());
+        return root;
+    }
+};
+
+class TerminalDisplayTest : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void sessionMouseModeKeepsShellClicksLocal()
+    {
+        Session session;
+        QQuickWindow window;
+        TerminalDisplay display(window.contentItem());
+        display.setVTFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+        const QSize cell = display.property("fontMetrics").toSize();
+        display.setWidth(cell.width() * 20);
+        display.setHeight(cell.height() * 8);
+        session.setView(&display);
+        auto *terminal = session.emulation();
+        const auto feed = [&](const QByteArray &bytes) { terminal->receiveData(bytes.constData(), bytes.size()); };
+        // usesMouse() is the legacy local-selection flag; the QML property
+        // terminalUsesMouse exposes whether the application receives events.
+        QVERIFY(!terminal->programUsesMouse());
+        QVERIFY(display.usesMouse());
+        QVERIFY(!display.property("terminalUsesMouse").toBool());
+        feed("\033[?1000h\033[?1006h");
+        QVERIFY(terminal->programUsesMouse());
+        QVERIFY(!display.usesMouse());
+        QVERIFY(display.property("terminalUsesMouse").toBool());
+        feed("\033[?1000l");
+        QVERIFY(!terminal->programUsesMouse());
+        QVERIFY(display.usesMouse());
+        QVERIFY(!display.property("terminalUsesMouse").toBool());
+    }
+
+    void distinctCropsShareTexture()
+    {
+        GhosttyEmulation terminal;
+        QQuickWindow window;
+        RenderProbe display(window.contentItem());
+        display.setVTFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+        const QSize cell = display.property("fontMetrics").toSize();
+        display.setWidth(cell.width() * 20);
+        display.setHeight(cell.height() * 8);
+        window.resize(qRound(display.width()), qRound(display.height()));
+        terminal.setImageSize(display.lines(), display.columns());
+        display.setScreenWindow(terminal.createWindow());
+        connect(&terminal, &GhosttyEmulation::imagesChanged, &display, &TerminalDisplay::setInlineImages);
+        window.show();
+        if (!QTest::qWaitForWindowExposed(&window))
+            QSKIP("This test requires an exposed Qt Quick window");
+        terminal.setCellSize((QSizeF(cell) * window.effectiveDevicePixelRatio()).toSize());
+        QByteArray pixels(64 * 4, char(255));
+        QByteArray commands = "\033[?25l\033_Ga=t,f=32,s=64,v=1,i=37;" + pixels.toBase64() + "\033\\";
+        for (int crop = 0; crop < 32; ++crop)
+            commands += "\033_Ga=p,i=37,p=" + QByteArray::number(crop + 1) + ",c=4,r=4,C=1,x="
+                + QByteArray::number(crop) + ",w=" + QByteArray::number(64 - crop) + ";\033\\";
+        terminal.receiveData(commands.constData(), commands.size());
+        QCOMPARE(terminal.inlineImages().size(), 32);
+        QTRY_COMPARE(display.imageNodes.load(), 32);
+        QTRY_COMPARE(display.imageTextures.load(), 1);
+    }
+
+    void inlineImagesAreDrawnAndRemoved_data()
+    {
+        QTest::addColumn<bool>("rotated");
+        QTest::addColumn<bool>("cropped");
+        QTest::addColumn<bool>("background");
+        QTest::newRow("image") << false << false << false;
+        QTest::newRow("rotated-clip") << true << false << false;
+        QTest::newRow("crop-edge") << false << true << false;
+        QTest::newRow("explicit-background") << false << false << true;
+    }
+
+    void inlineImagesAreDrawnAndRemoved()
+    {
+        QFETCH(bool, rotated);
+        QFETCH(bool, cropped);
+        QFETCH(bool, background);
+        GhosttyEmulation terminal;
+        QQuickWindow window;
+        TerminalDisplay display(window.contentItem());
+        display.setVTFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+        const QSize cell = display.property("fontMetrics").toSize();
+        display.setWidth(cell.width() * 20);
+        display.setHeight(cell.height() * 8);
+        window.resize(qRound(display.width()), qRound(display.height()));
+        terminal.setImageSize(display.lines(), display.columns());
+        display.setScreenWindow(terminal.createWindow());
+        connect(&terminal, &GhosttyEmulation::imagesChanged, &display, &TerminalDisplay::setInlineImages);
+        if (rotated)
+            display.setRotation(15);
+        window.show();
+        if (!QTest::qWaitForWindowExposed(&window))
+            QSKIP("This test requires an exposed Qt Quick window");
+        const qreal ratio = window.effectiveDevicePixelRatio();
+        terminal.setCellSize((QSizeF(cell) * ratio).toSize());
+        auto feed = [&](const QByteArray &bytes) { terminal.receiveData(bytes.constData(), bytes.size()); };
+        const QPointF scenePoint = display.mapToScene(QPointF(cell.width() * (cropped ? 3 : 2), cell.height() * 2));
+        const QPoint center(qRound(scenePoint.x() * ratio), qRound(scenePoint.y() * ratio));
+        auto sample = [&] {
+            const QImage frame = window.grabWindow();
+            return frame.rect().contains(center) ? frame.pixelColor(center) : QColor();
+        };
+        // Exercise the full engine -> snapshot -> texture -> scene graph path.
+        feed("\033[?25l");
+        if (cropped)
+            feed("\033_Ga=T,f=32,s=2,v=1,i=37,c=4,r=4,x=0,y=0,w=1,h=1;/wAA/wAA//8=\033\\");
+        else if (background)
+            feed("\033_Ga=T,f=32,s=1,v=1,i=37,c=4,r=4,z=-1073741825;/wAA/w==\033\\");
+        else
+            feed("\033_Ga=T,f=32,s=1,v=1,i=37,c=4,r=4;/wAA/w==\033\\");
+        QTRY_COMPARE(sample(), QColor(Qt::red));
+        if (background) {
+            const QColor color = display.property("backgroundColor").value<QColor>();
+            feed("\033[48;2;" + QByteArray::number(color.red()) + ';' + QByteArray::number(color.green()) + ';'
+                 + QByteArray::number(color.blue()) + 'm');
+            for (int row = 1; row <= 4; ++row)
+                feed("\033[" + QByteArray::number(row) + ";1H    ");
+            QTRY_COMPARE(sample(), color);
+        }
+        feed("\033_Ga=d,d=I,i=37;\033\\");
+        QTRY_VERIFY(sample().isValid() && sample() != QColor(Qt::red));
+    }
+};
+
+QTEST_MAIN(TerminalDisplayTest)
+#include "terminaldisplaytest.moc"

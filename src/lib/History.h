@@ -276,12 +276,12 @@ class CharacterFormat
 public:
     bool equalsFormat(const CharacterFormat &other) const
     {
-        return other.rendition == rendition && other.fgColor == fgColor && other.bgColor == bgColor;
+        return other.rendition == rendition && other.fgColor == fgColor && other.bgColor == bgColor && other.underlineStyle == underlineStyle && other.underlineColor == underlineColor && other.underlineUsesForeground == underlineUsesForeground && other.backgroundExplicit == backgroundExplicit;
     }
 
     bool equalsFormat(const Character &c) const
     {
-        return c.rendition == rendition && c.foregroundColor == fgColor && c.backgroundColor == bgColor;
+        return c.rendition == rendition && c.foregroundColor == fgColor && c.backgroundColor == bgColor && c.underlineStyle == underlineStyle && c.underlineColor == underlineColor && c.underlineUsesForeground == underlineUsesForeground && c.backgroundExplicit == backgroundExplicit;
     }
 
     void setFormat(const Character &c)
@@ -289,11 +289,19 @@ public:
         rendition = c.rendition;
         fgColor = c.foregroundColor;
         bgColor = c.backgroundColor;
+        backgroundExplicit = c.backgroundExplicit;
+        underlineStyle = c.underlineStyle;
+        underlineUsesForeground = c.underlineUsesForeground;
+        underlineColor = c.underlineColor;
     }
 
     CharacterColor fgColor, bgColor;
     quint16 startPos;
-    quint8 rendition;
+    quint16 rendition;
+    bool backgroundExplicit;
+    quint8 underlineStyle;
+    bool underlineUsesForeground;
+    CharacterColor underlineColor;
 };
 
 class CompactHistoryBlock
