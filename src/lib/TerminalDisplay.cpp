@@ -124,6 +124,12 @@ void appendPreferredSymbolFallbacks(QFont &font)
         families << font.family();
     }
 
+    // Prefer color emoji over monochrome glyphs in the symbol fallback fonts.
+    const QString emojiFamily = QStringLiteral("Noto Color Emoji");
+    if (!families.contains(emojiFamily, Qt::CaseInsensitive)) {
+        families << emojiFamily;
+    }
+
     for (const QString &fallbackFamily : configuredSymbolFallbackFamilies()) {
         if (!families.contains(fallbackFamily, Qt::CaseInsensitive)) {
             families << fallbackFamily;

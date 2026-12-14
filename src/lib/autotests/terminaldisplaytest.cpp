@@ -165,6 +165,57 @@ private Q_SLOTS:
         QVERIFY(!display.property("terminalUsesMouse").toBool());
     }
 
+    void emojiAreDrawnInColor_data()
+    {
+        QTest::addColumn<QString>("contents");
+        QTest::newRow("face") << QString::fromUtf8("😀");
+        QTest::newRow("variation-selector") << QString::fromUtf8("❤️");
+        QTest::newRow("joined") << QString::fromUtf8("👩‍💻");
+        QTest::newRow("flag") << QString::fromUtf8("🇲🇽");
+        QTest::newRow("keycap") << QString::fromUtf8("1️⃣");
+    }
+
+    void emojiAreDrawnInColor()
+    {
+        QFETCH(QString, contents);
+        const auto families = QFontDatabase::families();
+        if (!families.contains(QStringLiteral("Noto Color Emoji"))
+            || !families.contains(QStringLiteral("Liberation Mono")))
+            QSKIP("This test requires Noto Color Emoji and Liberation Mono");
+        GhosttyEmulation terminal;
+        QQuickWindow window;
+        TerminalDisplay display(window.contentItem());
+        display.setVTFont(QFont(QStringLiteral("Liberation Mono")));
+        const QSize cell = display.property("fontMetrics").toSize();
+        display.setWidth(cell.width() * 8);
+        display.setHeight(cell.height() * 4);
+        window.resize(qRound(display.width()), qRound(display.height()));
+        terminal.setImageSize(display.lines(), display.columns());
+        display.setScreenWindow(terminal.createWindow());
+        window.show();
+        if (!QTest::qWaitForWindowExposed(&window))
+            QSKIP("This test requires an exposed Qt Quick window");
+        const auto hasColor = [&] {
+            const QImage frame = window.grabWindow();
+            for (int y = 0; y < frame.height(); ++y) {
+                for (int x = 0; x < frame.width(); ++x) {
+                    const QColor color = frame.pixelColor(x, y);
+                    if (color.alpha() && color.hsvSaturation() > 128)
+                        return true;
+                }
+            }
+            return false;
+        };
+        const QByteArray commands = QByteArray("\033[?25l\033[37;40m") + contents.toUtf8();
+        terminal.receiveData(commands.constData(), commands.size());
+        QTRY_VERIFY(hasColor());
+        const QByteArray erase("\033[2J\033[HASCII 123");
+        terminal.receiveData(erase.constData(), erase.size());
+        display.screenWindow()->notifyOutputChanged();
+        window.grabWindow();
+        QTRY_VERIFY(!hasColor());
+    }
+
     void distinctCropsShareTexture()
     {
         GhosttyEmulation terminal;
