@@ -8,6 +8,10 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 
 find_package(KF${KF_MAJOR_VERSION} REQUIRED COMPONENTS Pty)
 find_package(Qt6 REQUIRED COMPONENTS Core5Compat ShaderTools)
+# Qt 6.10 and newer expose private modules through separate CMake packages.
+if(Qt6_VERSION VERSION_GREATER_EQUAL 6.10)
+    find_package(Qt6 REQUIRED COMPONENTS GuiPrivate ShaderToolsPrivate)
+endif()
 find_package(ghostty-vt 1.0.2 REQUIRED CONFIG)
 
 # this lib uses them
@@ -39,6 +43,7 @@ set(lib_SRCS
     TerminalCharacterDecoder.cpp
     TerminalDisplay.cpp
     TerminalDisplaySceneGraph.cpp
+    TerminalShader.cpp
     tools.cpp
     GhosttyEmulation.cpp
     GhosttyImages.cpp)
@@ -62,7 +67,7 @@ target_link_libraries(${PROJECT_NAME}
     KF${KF_MAJOR_VERSION}::ConfigCore
     KF${QT_MAJOR_VERSION}::Pty)
 
-target_link_libraries(${PROJECT_NAME} PUBLIC Qt::Core5Compat PRIVATE ghostty-vt::ghostty-vt)
+target_link_libraries(${PROJECT_NAME} PUBLIC Qt::Core5Compat PRIVATE ghostty-vt::ghostty-vt Qt6::ShaderToolsPrivate Qt6::GuiPrivate)
 
 target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
@@ -79,4 +84,8 @@ if(BUILD_TESTING)
     target_link_libraries(terminaldisplaytest PRIVATE KTerminalLib Qt6::Test ghostty-vt::ghostty-vt)
     add_test(NAME terminaldisplaytest COMMAND terminaldisplaytest)
     set_tests_properties(terminaldisplaytest PROPERTIES LABELS "graphics")
+    add_executable(terminalshadertest autotests/terminalshadertest.cpp)
+    target_link_libraries(terminalshadertest PRIVATE KTerminalLib Qt6::Test ghostty-vt::ghostty-vt)
+    add_test(NAME terminalshadertest COMMAND terminalshadertest)
+    set_tests_properties(terminalshadertest PROPERTIES LABELS "graphics")
 endif()

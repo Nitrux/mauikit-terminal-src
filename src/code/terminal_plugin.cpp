@@ -19,6 +19,8 @@ void TerminalPlugin::registerTypes(const char *uri)
     qmlRegisterType<KSession>(uri, 1, 0, "QMLTermSession");
     qmlRegisterType<ColorSchemesModel>(uri, 1, 0, "ColorSchemesModel");
     qmlRegisterAnonymousType<CustomColorScheme>(uri, 1);
+    qmlRegisterAnonymousType<TerminalShader>(uri, 1);
+    qmlRegisterType<TerminalShaderEffect>(uri, 1, 0, "TerminalShaderEffect");
 
     qmlRegisterType(componentUrl(QStringLiteral("Terminal.qml")), uri, 1, 0, "Terminal");
     qmlRegisterType(componentUrl(QStringLiteral("ColorSchemesPage.qml")), uri, 1, 0, "ColorSchemesPage");

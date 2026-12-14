@@ -63,6 +63,13 @@ Maui.Page
      * @see Konsole::TerminalDisplay::readOnly
      */
     property alias readOnly : kterminal.readOnly
+
+    /** Local Ghostty-style mainImage GLSL shader. Empty disables the effect. */
+    property alias customShader: kterminal.shader.source
+    /** Animate the shader while the terminal is visible. */
+    property alias customShaderAnimation: kterminal.shader.animation
+    /** The last shader loading or compilation error. */
+    readonly property string customShaderError: kterminal.shader.error
     
     /**
      * @brief The resolution size of the emulated terminal display
@@ -293,6 +300,12 @@ Maui.Page
     {
         id: kterminal
         anchors.fill: parent
+        layer.enabled: shader.active
+        layer.samplerName: "source"
+        layer.effect: Term.TerminalShaderEffect
+        {
+            controller: kterminal.shader
+        }
         //         terminalUsesMouse: true
         
         enableBold: true

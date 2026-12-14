@@ -13,5 +13,3 @@ If you find problems with the contents of this repository, please create an issu
 Before submitting a bug, you should look at the [existing bug reports](https://github.com/Nitrux/mauikit-terminal-src/issues) to verify that no one has reported the bug already.
 
 ©2026 Nitrux Latinoamericana S.C.
-
-Terminal drawing requires Qt 6.7 or newer and uses Qt Quick scene graph text nodes, cached rows, and image textures. Underline styles (single, double, curly, dotted, and dashed), underline colors, strikethrough, and overline are retained in terminal cells and scrollback. Kitty inline images support direct pixel and PNG transmission, placement layers, cropping, and animation. Image pixels and retained image snapshots each have a 64 MiB budget per screen; text history retains its existing storage policy.

@@ -689,6 +689,7 @@ TerminalDisplay::TerminalDisplay(QQuickItem *parent)
     //  _gridLayout->setContentsMargins(0, 0, 0, 0);
     
     //  new AutoScrollHandler(this);
+    m_shader = new TerminalShader(this);
 }
 
 TerminalDisplay::~TerminalDisplay()
@@ -3342,6 +3343,8 @@ void TerminalDisplay::update(const QRegion &region)
     //            QQuickPaintedItem::update(rect.adjusted(-1, -1, +1, +1));
     //        }
     QQuickItem::update();
+    if (m_shader)
+        m_shader->requestFrame();
     
     Q_EMIT imagePainted();
 }
@@ -3349,6 +3352,8 @@ void TerminalDisplay::update(const QRegion &region)
 void TerminalDisplay::update()
 {
     QQuickItem::update();
+    if (m_shader)
+        m_shader->requestFrame();
 }
 
 QRect TerminalDisplay::contentsRect() const

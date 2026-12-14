@@ -25,6 +25,7 @@
 // Konsole
 #include "Character.h"
 #include "TerminalImage.h"
+#include "TerminalShader.h"
 #include "TerminalKeyState.h"
 #include "Filter.h"
 #include "qtermwidget.h"
@@ -91,6 +92,8 @@ class ScreenWindow;
 class KONSOLEPRIVATE_EXPORT TerminalDisplay : public QQuickPaintedItem
 {
     Q_OBJECT
+    Q_PROPERTY(Konsole::TerminalShader *shader READ shader CONSTANT)
+    friend class TerminalShader;
 
     /**
      * Register the session to handle
@@ -204,6 +207,7 @@ public:
     /** Constructs a new terminal display widget with the specified parent. */
     TerminalDisplay(QQuickItem *parent = nullptr);
     ~TerminalDisplay() override;
+    TerminalShader *shader() const { return m_shader; }
 
     /** Returns the terminal color palette used by the display. */
     std::span<const ColorEntry> colorTable() const;
@@ -1102,6 +1106,7 @@ private:
     int _topBaseMargin;
 
     // QMLTermWidget port functions
+    TerminalShader *m_shader = nullptr;
     QFont m_font;
     QPalette m_palette;
     QPalette::ColorRole m_color_role;
